@@ -98,23 +98,23 @@ impl<In, Out, T: MaybeResolve<In, Out>> MaybeResolve<Size<In>, Size<Out>> for Si
 }
 
 impl ResolveOrZero<Option<f32>, f32> for LengthPercentage {
-    /// Will return a default value of result is evaluated to `None`
+    /// Resolve an indefinite percentage basis as zero, preserving the fixed part of `calc()`.
     fn resolve_or_zero(self, context: Option<f32>, calc: impl Fn(*const (), f32) -> f32) -> f32 {
-        self.maybe_resolve(context, calc).unwrap_or(0.0)
+        self.maybe_resolve(Some(context.unwrap_or(0.0)), calc).unwrap_or(0.0)
     }
 }
 
 impl ResolveOrZero<Option<f32>, f32> for LengthPercentageAuto {
-    /// Will return a default value of result is evaluated to `None`
+    /// Resolve an indefinite percentage basis as zero, preserving the fixed part of `calc()`.
     fn resolve_or_zero(self, context: Option<f32>, calc: impl Fn(*const (), f32) -> f32) -> f32 {
-        self.maybe_resolve(context, calc).unwrap_or(0.0)
+        self.maybe_resolve(Some(context.unwrap_or(0.0)), calc).unwrap_or(0.0)
     }
 }
 
 impl ResolveOrZero<Option<f32>, f32> for Dimension {
-    /// Will return a default value of result is evaluated to `None`
+    /// Resolve an indefinite percentage basis as zero, preserving the fixed part of `calc()`.
     fn resolve_or_zero(self, context: Option<f32>, calc: impl Fn(*const (), f32) -> f32) -> f32 {
-        self.maybe_resolve(context, calc).unwrap_or(0.0)
+        self.maybe_resolve(Some(context.unwrap_or(0.0)), calc).unwrap_or(0.0)
     }
 }
 
@@ -174,6 +174,28 @@ mod tests {
     use super::{MaybeResolve, ResolveOrZero};
     use crate::style_helpers::TakiaZero;
     use core::fmt::Debug;
+
+    #[cfg(feature = "calc")]
+    #[test]
+    fn calc_with_indefinite_percentage_basis() {
+        use crate::style::{Dimension, LengthPercentage, LengthPercentageAuto};
+
+        #[repr(align(8))]
+        struct Aligned;
+        static VALUE: Aligned = Aligned;
+        let pointer = core::ptr::from_ref(&VALUE).cast();
+        let calc = |_: *const (), basis: f32| 100.0 + 0.1 * basis;
+        let length = LengthPercentage::calc(pointer);
+        let length_or_auto = LengthPercentageAuto::calc(pointer);
+        let dimension = Dimension::calc(pointer);
+        assert_eq!(length.maybe_resolve(None, calc), None);
+        assert_eq!(length_or_auto.maybe_resolve(None, calc), None);
+        assert_eq!(dimension.maybe_resolve(None, calc), None);
+        assert_eq!(length.resolve_or_zero(None, calc), 100.0);
+        assert_eq!(length_or_auto.resolve_or_zero(None, calc), 100.0);
+        assert_eq!(dimension.resolve_or_zero(None, calc), 100.0);
+        assert_eq!(LengthPercentage::percent(0.1).resolve_or_zero(None, calc), 0.0);
+    }
 
     // MaybeResolve test runner
     fn mr_case<Lhs, Rhs, Out>(input: Lhs, context: Rhs, expected: Out)
