@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod caching {
     use takia::prelude::*;
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     const NODE_CONTEXT: TestNodeContext = TestNodeContext::fixed(50.0, 50.0);
 
@@ -9,14 +9,18 @@ mod caching {
     fn measure_count_flexbox() {
         let mut takia = new_test_tree();
 
-        let leaf = takia.new_leaf_with_context(Style::default(), NODE_CONTEXT).unwrap();
+        let leaf = takia
+            .new_leaf_with_context(Style::default(), NODE_CONTEXT)
+            .unwrap();
 
         let mut node = takia.new_with_children(Style::DEFAULT, &[leaf]).unwrap();
         for _ in 0..100 {
             node = takia.new_with_children(Style::DEFAULT, &[node]).unwrap();
         }
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.get_node_context_mut(leaf).unwrap().count, 6);
     }
@@ -26,7 +30,10 @@ mod caching {
     fn measure_count_grid() {
         let mut takia = new_test_tree();
 
-        let style = || Style { display: Display::Grid, ..Default::default() };
+        let style = || Style {
+            display: Display::Grid,
+            ..Default::default()
+        };
         let leaf = takia.new_leaf_with_context(style(), NODE_CONTEXT).unwrap();
 
         let mut node = takia.new_with_children(Style::DEFAULT, &[leaf]).unwrap();
@@ -34,7 +41,9 @@ mod caching {
             node = takia.new_with_children(Style::DEFAULT, &[node]).unwrap();
         }
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
         assert_eq!(takia.get_node_context_mut(leaf).unwrap().count, 6);
     }
 
@@ -46,9 +55,13 @@ mod caching {
     fn measure_count_nested_grid() {
         let mut takia = new_test_tree();
 
-        let style = || Style { display: Display::Grid, ..Default::default() };
-        // The leaf's min-content width (20), max-content width (80) and final width (50) all differ, so
-        // measuring its height at each of the first two widths can never be served from the cache.
+        let style = || Style {
+            display: Display::Grid,
+            ..Default::default()
+        };
+        // The leaf's min-content width (20), max-content width (80) and final width (50) all
+        // differ, so measuring its height at each of the first two widths can never be served from
+        // the cache.
         let text = TestNodeContext::ahem_text(
             "HH\u{200B}HH\u{200B}HH\u{200B}HH".to_string(),
             takia_test_helpers::WritingMode::Horizontal,
@@ -57,17 +70,34 @@ mod caching {
         let inner = takia.new_with_children(style(), &[leaf]).unwrap();
         let middle = takia.new_with_children(style(), &[inner]).unwrap();
         let outer = takia
-            .new_with_children(Style { size: Size { width: length(50.0), height: auto() }, ..style() }, &[middle])
+            .new_with_children(
+                Style {
+                    size: Size {
+                        width: length(50.0),
+                        height: auto(),
+                    },
+                    ..style()
+                },
+                &[middle],
+            )
             .unwrap();
 
-        takia.compute_layout_with_measure(outer, Size::MAX_CONTENT, test_measure_function).unwrap();
-        assert_eq!(takia.layout(leaf).unwrap().size, Size { width: 50.0, height: 20.0 });
+        takia
+            .compute_layout_with_measure(outer, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
+        assert_eq!(
+            takia.layout(leaf).unwrap().size,
+            Size {
+                width: 50.0,
+                height: 20.0
+            }
+        );
         assert_eq!(takia.get_node_context_mut(leaf).unwrap().count, 6);
     }
 
-    /// A grid item whose size in the axis being measured is already known (here: a definite width) does not
-    /// need to be measured to determine its contribution to the size of the tracks in that axis.
-    /// (Without that short-circuit the leaf is measured 5 times)
+    /// A grid item whose size in the axis being measured is already known (here: a definite width)
+    /// does not need to be measured to determine its contribution to the size of the tracks in that
+    /// axis. (Without that short-circuit the leaf is measured 5 times)
     #[test]
     #[cfg(feature = "grid")]
     fn measure_count_grid_item_with_known_width() {
@@ -79,21 +109,49 @@ mod caching {
         );
         let leaf = takia
             .new_leaf_with_context(
-                Style { size: Size { width: length(40.0), height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(40.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 text,
             )
             .unwrap();
-        let grid = takia.new_with_children(Style { display: Display::Grid, ..Default::default() }, &[leaf]).unwrap();
+        let grid = takia
+            .new_with_children(
+                Style {
+                    display: Display::Grid,
+                    ..Default::default()
+                },
+                &[leaf],
+            )
+            .unwrap();
 
-        takia.compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function).unwrap();
-        assert_eq!(takia.layout(grid).unwrap().size, Size { width: 40.0, height: 20.0 });
-        assert_eq!(takia.layout(leaf).unwrap().size, Size { width: 40.0, height: 20.0 });
+        takia
+            .compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
+        assert_eq!(
+            takia.layout(grid).unwrap().size,
+            Size {
+                width: 40.0,
+                height: 20.0
+            }
+        );
+        assert_eq!(
+            takia.layout(leaf).unwrap().size,
+            Size {
+                width: 40.0,
+                height: 20.0
+            }
+        );
         assert_eq!(takia.get_node_context_mut(leaf).unwrap().count, 3);
     }
 
-    /// A grid item in a track that is not intrinsically sized does not contribute to the size of that track, so
-    /// it does not need to be measured when sizing the tracks (even if another track in the axis is intrinsic).
-    /// (Without that short-circuit the leaf is measured 5 times)
+    /// A grid item in a track that is not intrinsically sized does not contribute to the size of
+    /// that track, so it does not need to be measured when sizing the tracks (even if another track
+    /// in the axis is intrinsic). (Without that short-circuit the leaf is measured 5 times)
     #[test]
     #[cfg(feature = "grid")]
     fn measure_count_grid_item_in_fixed_track() {
@@ -105,13 +163,20 @@ mod caching {
         );
         let leaf = takia
             .new_leaf_with_context(
-                Style { justify_self: Some(JustifySelf::START), grid_column: line(1), ..Default::default() },
+                Style {
+                    justify_self: Some(JustifySelf::START),
+                    grid_column: line(1),
+                    ..Default::default()
+                },
                 text,
             )
             .unwrap();
         let sibling = takia
             .new_leaf(Style {
-                size: Size { width: length(50.0), height: length(50.0) },
+                size: Size {
+                    width: length(50.0),
+                    height: length(50.0),
+                },
                 grid_column: line(2),
                 ..Default::default()
             })
@@ -127,19 +192,36 @@ mod caching {
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function).unwrap();
-        assert_eq!(takia.layout(grid).unwrap().size, Size { width: 150.0, height: 50.0 });
-        assert_eq!(takia.layout(leaf).unwrap().size, Size { width: 80.0, height: 50.0 });
+        takia
+            .compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
+        assert_eq!(
+            takia.layout(grid).unwrap().size,
+            Size {
+                width: 150.0,
+                height: 50.0
+            }
+        );
+        assert_eq!(
+            takia.layout(leaf).unwrap().size,
+            Size {
+                width: 80.0,
+                height: 50.0
+            }
+        );
         assert_eq!(takia.get_node_context_mut(leaf).unwrap().count, 3);
     }
 
     /// A flex container that is only asked for its main size (e.g. because it is an item of a grid
     /// whose tracks are being sized) must not measure the cross size of its items.
-    /// (Without that short-circuit the leaf is measured 13 times in the row case and 12 times in the column case)
+    /// (Without that short-circuit the leaf is measured 13 times in the row case and 12 times in
+    /// the column case)
     #[test]
     #[cfg(all(feature = "grid", feature = "flexbox"))]
     fn measure_count_flex_in_grid() {
-        for (flex_direction, expected_count) in [(FlexDirection::Row, 9), (FlexDirection::Column, 10)] {
+        for (flex_direction, expected_count) in
+            [(FlexDirection::Row, 9), (FlexDirection::Column, 10)]
+        {
             let mut takia = new_test_tree();
 
             let text = TestNodeContext::ahem_text(
@@ -148,22 +230,40 @@ mod caching {
             );
             let leaf = takia.new_leaf_with_context(Style::default(), text).unwrap();
             let flex = takia
-                .new_with_children(Style { display: Display::Flex, flex_direction, ..Default::default() }, &[leaf])
+                .new_with_children(
+                    Style {
+                        display: Display::Flex,
+                        flex_direction,
+                        ..Default::default()
+                    },
+                    &[leaf],
+                )
                 .unwrap();
             let grid = takia
                 .new_with_children(
                     Style {
                         display: Display::Grid,
-                        size: Size { width: length(50.0), height: auto() },
+                        size: Size {
+                            width: length(50.0),
+                            height: auto(),
+                        },
                         ..Default::default()
                     },
                     &[flex],
                 )
                 .unwrap();
 
-            takia.compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function).unwrap();
+            takia
+                .compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function)
+                .unwrap();
             let count = takia.get_node_context_mut(leaf).unwrap().count;
-            assert_eq!(takia.layout(leaf).unwrap().size, Size { width: 50.0, height: 20.0 });
+            assert_eq!(
+                takia.layout(leaf).unwrap().size,
+                Size {
+                    width: 50.0,
+                    height: 20.0
+                }
+            );
             assert_eq!(count, expected_count);
         }
     }
@@ -177,8 +277,14 @@ mod caching {
 
         let item_style = |row: i16| Style {
             display: Display::Block,
-            grid_row: takia::geometry::Line { start: line(row), end: line(row + 1) },
-            grid_column: takia::geometry::Line { start: line(1), end: line(2) },
+            grid_row: takia::geometry::Line {
+                start: line(row),
+                end: line(row + 1),
+            },
+            grid_column: takia::geometry::Line {
+                start: line(1),
+                end: line(2),
+            },
             ..Default::default()
         };
 
@@ -186,7 +292,9 @@ mod caching {
         // algorithm short-circuits width-only measures without computing a height, so a
         // subsequent height query must not reuse that cached result.
         let mut make_item = |row: i16| {
-            let leaf = takia.new_leaf_with_context(Style::default(), TestNodeContext::fixed(100.0, 19.0)).unwrap();
+            let leaf = takia
+                .new_leaf_with_context(Style::default(), TestNodeContext::fixed(100.0, 19.0))
+                .unwrap();
             takia.new_with_children(item_style(row), &[leaf]).unwrap()
         };
         let a = make_item(1);
@@ -200,7 +308,10 @@ mod caching {
                     // The `auto` column is required to trigger intrinsic (width) sizing of the
                     // items before the row-sizing (height) pass.
                     grid_template_columns: vec![percent(0.6), auto()],
-                    size: Size { width: length(1000.0), height: auto() },
+                    size: Size {
+                        width: length(1000.0),
+                        height: auto(),
+                    },
                     ..Default::default()
                 },
                 &[a, b, c],
@@ -210,7 +321,10 @@ mod caching {
         takia
             .compute_layout_with_measure(
                 container,
-                Size { width: AvailableSpace::Definite(1000.0), height: AvailableSpace::Definite(1000.0) },
+                Size {
+                    width: AvailableSpace::Definite(1000.0),
+                    height: AvailableSpace::Definite(1000.0),
+                },
                 test_measure_function,
             )
             .unwrap();
@@ -228,15 +342,26 @@ mod caching {
     fn grid_item_spanning_only_unaffected_tracks_is_not_measured() {
         let mut takia = new_test_tree();
 
-        let text = TestNodeContext::ahem_text("HH HH HH HH".to_string(), takia_test_helpers::WritingMode::Horizontal);
-        let leaf_style =
-            Style { grid_column: takia::geometry::Line { start: line(2), end: line(3) }, ..Default::default() };
+        let text = TestNodeContext::ahem_text(
+            "HH HH HH HH".to_string(),
+            takia_test_helpers::WritingMode::Horizontal,
+        );
+        let leaf_style = Style {
+            grid_column: takia::geometry::Line {
+                start: line(2),
+                end: line(3),
+            },
+            ..Default::default()
+        };
         let leaf = takia.new_leaf_with_context(leaf_style, text).unwrap();
         let grid = takia
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: length(400.0), height: length(50.0) },
+                    size: Size {
+                        width: length(400.0),
+                        height: length(50.0),
+                    },
                     grid_template_columns: vec![length(100.0), minmax(length(0.0), fr(1.0))],
                     grid_template_rows: vec![length(50.0)],
                     ..Default::default()
@@ -245,7 +370,9 @@ mod caching {
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(grid, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         // Only the final layout pass measures the leaf; track sizing does not.
         assert_eq!(takia.layout(leaf).unwrap().size.width, 300.0);

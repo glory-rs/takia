@@ -1,7 +1,8 @@
 //! Benchmarks for incremental re-layout, which is dominated by layout cache lookups
 //! (unlike the other benchmarks, which lay out freshly built trees with empty caches).
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use std::hint::black_box;
+
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use takia::prelude::*;
 use takia::{Cache, LayoutInput, LayoutOutput, Line, RequestedAxis, RunMode, SizingMode};
 
@@ -17,7 +18,13 @@ const CONTAINERS: [Containers; 4] = [
 ];
 
 fn leaf_style(height: f32) -> Style {
-    Style { size: Size { width: length(10.0), height: length(height) }, ..Default::default() }
+    Style {
+        size: Size {
+            width: length(10.0),
+            height: length(height),
+        },
+        ..Default::default()
+    }
 }
 
 fn container_style(display: Display, depth: usize) -> Style {
@@ -30,8 +37,8 @@ fn container_style(display: Display, depth: usize) -> Style {
     }
 }
 
-/// Builds a tree of auto-sized containers with `fanout` children each and fixed-size leaves at `depth`.
-/// Returns the first leaf.
+/// Builds a tree of auto-sized containers with `fanout` children each and fixed-size leaves at
+/// `depth`. Returns the first leaf.
 fn build_subtree(
     takia: &mut TakiaTree,
     containers: Containers,
@@ -45,19 +52,41 @@ fn build_subtree(
         first_leaf.get_or_insert(leaf);
         return leaf;
     }
-    let children: Vec<_> =
-        (0..fanout).map(|_| build_subtree(takia, containers, fanout, depth + 1, max_depth, first_leaf)).collect();
+    let children: Vec<_> = (0..fanout)
+        .map(|_| build_subtree(takia, containers, fanout, depth + 1, max_depth, first_leaf))
+        .collect();
     let display = containers.1[depth % containers.1.len()];
-    takia.new_with_children(container_style(display, depth), &children).unwrap()
+    takia
+        .new_with_children(container_style(display, depth), &children)
+        .unwrap()
 }
 
-fn build_tree(containers: Containers, fanout: usize, max_depth: usize) -> (TakiaTree, NodeId, NodeId) {
+fn build_tree(
+    containers: Containers,
+    fanout: usize,
+    max_depth: usize,
+) -> (TakiaTree, NodeId, NodeId) {
     let mut takia = TakiaTree::new();
     // Rounding visits every node of the tree on every layout, which would dominate these benchmarks
     takia.disable_rounding();
     let mut first_leaf = None;
-    let root = build_subtree(&mut takia, containers, fanout, 0, max_depth, &mut first_leaf);
-    takia.compute_layout(root, Size { width: length(2000.0), height: max_content() }).unwrap();
+    let root = build_subtree(
+        &mut takia,
+        containers,
+        fanout,
+        0,
+        max_depth,
+        &mut first_leaf,
+    );
+    takia
+        .compute_layout(
+            root,
+            Size {
+                width: length(2000.0),
+                height: max_content(),
+            },
+        )
+        .unwrap();
     (takia, root, first_leaf.unwrap())
 }
 
@@ -77,17 +106,28 @@ fn relayout_benchmarks(c: &mut Criterion) {
                 while let Some(child) = tree.children(leaf).next() {
                     leaf = child;
                 }
-                let space = available_space(Size { width: length(2000.0), height: max_content() });
-                tree.compute_layout(root, space);
-                let heights = [style(&leaf_style(10.0)).size.height, style(&leaf_style(20.0)).size.height];
-                let mut tall = false;
-                group.bench_function(BenchmarkId::new(format!("cephal {}", containers.0), tree.node_count()), |b| {
-                    b.iter(|| {
-                        tall = !tall;
-                        tree.patch_style(leaf, |style| style.size.height = heights[usize::from(tall)]);
-                        tree.compute_layout(root, space);
-                    })
+                let space = available_space(Size {
+                    width: length(2000.0),
+                    height: max_content(),
                 });
+                tree.compute_layout(root, space);
+                let heights = [
+                    style(&leaf_style(10.0)).size.height,
+                    style(&leaf_style(20.0)).size.height,
+                ];
+                let mut tall = false;
+                group.bench_function(
+                    BenchmarkId::new(format!("cephal {}", containers.0), tree.node_count()),
+                    |b| {
+                        b.iter(|| {
+                            tall = !tall;
+                            tree.patch_style(leaf, |style| {
+                                style.size.height = heights[usize::from(tall)]
+                            });
+                            tree.compute_layout(root, space);
+                        })
+                    },
+                );
             }
             let (mut takia, root, leaf) = build_tree(containers, fanout, depth);
             let node_count = takia.total_node_count();
@@ -95,16 +135,26 @@ fn relayout_benchmarks(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new(containers.0, node_count), |b| {
                 b.iter(|| {
                     tall = !tall;
-                    takia.set_style(leaf, leaf_style(if tall { 20.0 } else { 10.0 })).unwrap();
-                    takia.compute_layout(root, Size { width: length(2000.0), height: max_content() }).unwrap();
+                    takia
+                        .set_style(leaf, leaf_style(if tall { 20.0 } else { 10.0 }))
+                        .unwrap();
+                    takia
+                        .compute_layout(
+                            root,
+                            Size {
+                                width: length(2000.0),
+                                height: max_content(),
+                            },
+                        )
+                        .unwrap();
                 })
             });
         }
         group.finish();
     }
 
-    // Laying out a tree whose caches are all still valid for a different available space: the root is
-    // laid out again and every node whose inputs did not change is answered from its cache.
+    // Laying out a tree whose caches are all still valid for a different available space: the root
+    // is laid out again and every node whose inputs did not change is answered from its cache.
     let mut group = c.benchmark_group("relayout/resize");
     for containers in CONTAINERS {
         #[cfg(feature = "cephal")]
@@ -113,15 +163,30 @@ fn relayout_benchmarks(c: &mut Criterion) {
             let (source, root, _) = build_tree(containers, 10, 4);
             let (mut tree, root) = copy_tree(&source, root);
             tree.disable_rounding();
-            tree.compute_layout(root, available_space(Size { width: length(2000.0), height: max_content() }));
+            tree.compute_layout(
+                root,
+                available_space(Size {
+                    width: length(2000.0),
+                    height: max_content(),
+                }),
+            );
             let mut wide = false;
-            group.bench_function(BenchmarkId::new(format!("cephal {}", containers.0), tree.node_count()), |b| {
-                b.iter(|| {
-                    wide = !wide;
-                    let width = if wide { 2500.0 } else { 2000.0 };
-                    tree.compute_layout(root, available_space(Size { width: length(width), height: max_content() }));
-                })
-            });
+            group.bench_function(
+                BenchmarkId::new(format!("cephal {}", containers.0), tree.node_count()),
+                |b| {
+                    b.iter(|| {
+                        wide = !wide;
+                        let width = if wide { 2500.0 } else { 2000.0 };
+                        tree.compute_layout(
+                            root,
+                            available_space(Size {
+                                width: length(width),
+                                height: max_content(),
+                            }),
+                        );
+                    })
+                },
+            );
         }
         let (mut takia, root, _) = build_tree(containers, 10, 4);
         let node_count = takia.total_node_count();
@@ -130,7 +195,15 @@ fn relayout_benchmarks(c: &mut Criterion) {
             b.iter(|| {
                 wide = !wide;
                 let width = if wide { 2500.0 } else { 2000.0 };
-                takia.compute_layout(root, Size { width: length(width), height: max_content() }).unwrap();
+                takia
+                    .compute_layout(
+                        root,
+                        Size {
+                            width: length(width),
+                            height: max_content(),
+                        },
+                    )
+                    .unwrap();
             })
         });
     }
@@ -142,20 +215,38 @@ fn measure_input(width: f32) -> LayoutInput {
         run_mode: RunMode::ComputeSize,
         sizing_mode: SizingMode::InherentSize,
         axis: RequestedAxis::Both,
-        known_dimensions: Size { width: Some(width), height: None },
-        known_dimensions_are_definite: Size { width: true, height: true },
-        parent_size: Size { width: Some(1000.0), height: None },
-        available_space: Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent },
+        known_dimensions: Size {
+            width: Some(width),
+            height: None,
+        },
+        known_dimensions_are_definite: Size {
+            width: true,
+            height: true,
+        },
+        parent_size: Size {
+            width: Some(1000.0),
+            height: None,
+        },
+        available_space: Size {
+            width: AvailableSpace::MaxContent,
+            height: AvailableSpace::MaxContent,
+        },
         vertical_margins_are_collapsible: Line::FALSE,
     }
 }
 
 fn layout_input(width: f32) -> LayoutInput {
-    LayoutInput { run_mode: RunMode::PerformLayout, ..measure_input(width) }
+    LayoutInput {
+        run_mode: RunMode::PerformLayout,
+        ..measure_input(width)
+    }
 }
 
 fn output(width: f32) -> LayoutOutput {
-    LayoutOutput::from_outer_size(Size { width, height: width })
+    LayoutOutput::from_outer_size(Size {
+        width,
+        height: width,
+    })
 }
 
 /// Micro-benchmarks of the layout cache itself
@@ -173,7 +264,9 @@ fn cache_benchmarks(c: &mut Criterion) {
 
     // Looks up each of the nine measure entries of a full cache once
     group.bench_function("get_measure_hit_x9", |b| {
-        let inputs: Vec<_> = (0..MEASURE_ENTRIES).map(|width| measure_input(width as f32)).collect();
+        let inputs: Vec<_> = (0..MEASURE_ENTRIES)
+            .map(|width| measure_input(width as f32))
+            .collect();
         let mut cache = full_cache.clone();
         b.iter(|| {
             for input in &inputs {
@@ -182,7 +275,8 @@ fn cache_benchmarks(c: &mut Criterion) {
         })
     });
 
-    // A lookup that compares against all nine measure entries of a full cache without finding a match
+    // A lookup that compares against all nine measure entries of a full cache without finding a
+    // match
     group.bench_function("get_measure_miss", |b| {
         let input = measure_input(100.0);
         let mut cache = full_cache.clone();
@@ -198,7 +292,9 @@ fn cache_benchmarks(c: &mut Criterion) {
     // Fills an empty cache: one final layout and nine measurements
     group.bench_function("store_x10", |b| {
         let layout = layout_input(0.0);
-        let inputs: Vec<_> = (0..MEASURE_ENTRIES).map(|width| measure_input(width as f32)).collect();
+        let inputs: Vec<_> = (0..MEASURE_ENTRIES)
+            .map(|width| measure_input(width as f32))
+            .collect();
         b.iter(|| {
             let mut cache = Cache::new();
             cache.store(black_box(&layout), output(0.0));
@@ -212,8 +308,9 @@ fn cache_benchmarks(c: &mut Criterion) {
     group.finish();
 }
 
-// These benchmarks time many iterations per sample (with `Bencher::iter`), as an iteration can take only a few
-// nanoseconds. Samples are cheap to collect, so we take more of them than the other benchmarks do.
+// These benchmarks time many iterations per sample (with `Bencher::iter`), as an iteration can take
+// only a few nanoseconds. Samples are cheap to collect, so we take more of them than the other
+// benchmarks do.
 criterion_group!(
     name = benches;
     config = takia_benchmarks::criterion_config().sample_size(50);

@@ -6,13 +6,16 @@
 mod adversarial_styles {
     use takia::prelude::*;
     use takia::style::{
-        Direction, GridTemplateComponent, GridTemplateRepetition, MaxTrackSizingFunction, MinTrackSizingFunction,
-        TrackSizingFunction,
+        Direction, GridTemplateComponent, GridTemplateRepetition, MaxTrackSizingFunction,
+        MinTrackSizingFunction, TrackSizingFunction,
     };
     use takia_test_helpers::new_test_tree;
 
     fn definite(size: f32) -> Size<AvailableSpace> {
-        Size { width: AvailableSpace::Definite(size), height: AvailableSpace::Definite(size) }
+        Size {
+            width: AvailableSpace::Definite(size),
+            height: AvailableSpace::Definite(size),
+        }
     }
 
     /// A `NaN` flex factor makes every comparison in the "find the size of an fr" algorithm false,
@@ -23,7 +26,10 @@ mod adversarial_styles {
             let mut tree = new_test_tree();
             let child = tree
                 .new_leaf(Style {
-                    size: Size { width: Dimension::from_length(10.0), height: Dimension::from_length(10.0) },
+                    size: Size {
+                        width: Dimension::from_length(10.0),
+                        height: Dimension::from_length(10.0),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
@@ -31,10 +37,12 @@ mod adversarial_styles {
                 .new_with_children(
                     Style {
                         display: Display::Grid,
-                        grid_template_columns: vec![GridTemplateComponent::Single(TrackSizingFunction {
-                            min: MinTrackSizingFunction::AUTO,
-                            max: MaxTrackSizingFunction::from_fr(flex_factor),
-                        })],
+                        grid_template_columns: vec![GridTemplateComponent::Single(
+                            TrackSizingFunction {
+                                min: MinTrackSizingFunction::AUTO,
+                                max: MaxTrackSizingFunction::from_fr(flex_factor),
+                            },
+                        )],
                         ..Default::default()
                     },
                     &[child],
@@ -56,7 +64,10 @@ mod adversarial_styles {
                 .new_with_children(
                     Style {
                         display: Display::Grid,
-                        size: Size { width: Dimension::from_length(width), height: Dimension::from_length(100.0) },
+                        size: Size {
+                            width: Dimension::from_length(width),
+                            height: Dimension::from_length(100.0),
+                        },
                         grid_template_columns: vec![repeat(2, vec![fr(1.0)])],
                         ..Default::default()
                     },
@@ -76,8 +87,14 @@ mod adversarial_styles {
         let mut tree = new_test_tree();
         let child = tree
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(5.0), height: Dimension::from_length(5.0) },
-                grid_column: Line { start: GridPlacement::NamedLine("c".into(), 1), end: GridPlacement::Auto },
+                size: Size {
+                    width: Dimension::from_length(5.0),
+                    height: Dimension::from_length(5.0),
+                },
+                grid_column: Line {
+                    start: GridPlacement::NamedLine("c".into(), 1),
+                    end: GridPlacement::Auto,
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -85,7 +102,10 @@ mod adversarial_styles {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     grid_template_columns: vec![repeat(2, vec![length(10.0)]), length(10.0)],
                     grid_template_column_names: vec![vec![], vec![], vec!["c".into()]],
                     ..Default::default()
@@ -118,7 +138,14 @@ mod adversarial_styles {
                 })
                 .unwrap();
             let root = tree
-                .new_with_children(Style { display: Display::Grid, direction, ..Default::default() }, &[child])
+                .new_with_children(
+                    Style {
+                        display: Display::Grid,
+                        direction,
+                        ..Default::default()
+                    },
+                    &[child],
+                )
                 .unwrap();
 
             tree.compute_layout(root, definite(100.0)).unwrap();
@@ -126,7 +153,7 @@ mod adversarial_styles {
     }
 
     /// A non-empty list of line name sets whose length does not match `track_count + 1` violates
-    /// the `GridTemplateRepetition` API contract and must panic rather than silently mis-numbering
+    /// the `GridTemplateRepetition` API contract and must panic rather than silently misassigning
     /// the lines that follow the repetition.
     #[test]
     #[should_panic(expected = "line name sets")]
@@ -137,11 +164,13 @@ mod adversarial_styles {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    grid_template_columns: vec![GridTemplateComponent::Repeat(GridTemplateRepetition {
-                        count: RepetitionCount::Count(2),
-                        tracks: vec![length(10.0)],
-                        line_names: vec![vec!["a".into()]],
-                    })],
+                    grid_template_columns: vec![GridTemplateComponent::Repeat(
+                        GridTemplateRepetition {
+                            count: RepetitionCount::Count(2),
+                            tracks: vec![length(10.0)],
+                            line_names: vec![vec!["a".into()]],
+                        },
+                    )],
                     grid_template_column_names: vec![vec![], vec![]],
                     ..Default::default()
                 },
@@ -161,15 +190,27 @@ mod adversarial_styles {
         let mut tree = new_test_tree();
         let big = tree
             .new_leaf(Style {
-                grid_row: Line { start: GridPlacement::from_span(10000), end: GridPlacement::Auto },
-                grid_column: Line { start: GridPlacement::from_span(10000), end: GridPlacement::Auto },
+                grid_row: Line {
+                    start: GridPlacement::from_span(10000),
+                    end: GridPlacement::Auto,
+                },
+                grid_column: Line {
+                    start: GridPlacement::from_span(10000),
+                    end: GridPlacement::Auto,
+                },
                 ..Default::default()
             })
             .unwrap();
         let small = tree
             .new_leaf(Style {
-                grid_row: Line { start: GridPlacement::from_span(10000), end: GridPlacement::Auto },
-                grid_column: Line { start: GridPlacement::from_span(1), end: GridPlacement::Auto },
+                grid_row: Line {
+                    start: GridPlacement::from_span(10000),
+                    end: GridPlacement::Auto,
+                },
+                grid_column: Line {
+                    start: GridPlacement::from_span(1),
+                    end: GridPlacement::Auto,
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -177,7 +218,10 @@ mod adversarial_styles {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[big, small],
@@ -193,19 +237,33 @@ mod adversarial_styles {
     fn extreme_placements_and_spans_terminate() {
         let mut tree = new_test_tree();
         let children: Vec<_> = [
-            Line { start: GridPlacement::Auto, end: GridPlacement::from_span(2000) },
-            Line { start: GridPlacement::from_line_index(-2000), end: GridPlacement::from_line_index(2000) },
+            Line {
+                start: GridPlacement::Auto,
+                end: GridPlacement::from_span(2000),
+            },
+            Line {
+                start: GridPlacement::from_line_index(-2000),
+                end: GridPlacement::from_line_index(2000),
+            },
         ]
         .into_iter()
         .map(|placement| {
-            tree.new_leaf(Style { grid_row: placement.clone(), grid_column: placement, ..Default::default() }).unwrap()
+            tree.new_leaf(Style {
+                grid_row: placement.clone(),
+                grid_column: placement,
+                ..Default::default()
+            })
+            .unwrap()
         })
         .collect();
         let root = tree
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &children,

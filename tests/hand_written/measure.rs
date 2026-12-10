@@ -2,7 +2,7 @@
 mod measure {
     use takia::prelude::*;
     use takia::{LayoutInput, LayoutOutput};
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     const HUNDRED_HUNDRED: TestNodeContext = TestNodeContext::fixed(100.0, 100.0);
     const HUNDRED_FIFTY: TestNodeContext = TestNodeContext::fixed(100.0, 50.0);
@@ -11,8 +11,12 @@ mod measure {
     #[test]
     fn measure_root() {
         let mut takia = new_test_tree();
-        let node = takia.new_leaf_with_context(Style::default(), HUNDRED_HUNDRED).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        let node = takia
+            .new_leaf_with_context(Style::default(), HUNDRED_HUNDRED)
+            .unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(node).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(node).unwrap().size.height, 100.0);
@@ -22,10 +26,14 @@ mod measure {
     fn measure_child() {
         let mut takia = new_test_tree();
 
-        let child = takia.new_leaf_with_context(Style::default(), HUNDRED_HUNDRED).unwrap();
+        let child = takia
+            .new_leaf_with_context(Style::default(), HUNDRED_HUNDRED)
+            .unwrap();
 
         let node = takia.new_with_children(Style::default(), &[child]).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(node).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(node).unwrap().size.height, 100.0);
@@ -37,16 +45,26 @@ mod measure {
     #[test]
     fn measure_child_constraint() {
         let mut takia = new_test_tree();
-        let child = takia.new_leaf_with_context(Style::default(), HUNDRED_HUNDRED).unwrap();
+        let child = takia
+            .new_leaf_with_context(Style::default(), HUNDRED_HUNDRED)
+            .unwrap();
 
         let node = takia
             .new_with_children(
-                Style { size: Size { width: Dimension::from_length(50.0), height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: Dimension::from_length(50.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 &[child],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         // Parent
         assert_eq!(takia.layout(node).unwrap().size.width, 50.0);
@@ -59,12 +77,17 @@ mod measure {
     #[test]
     fn measure_child_constraint_padding_parent() {
         let mut takia = new_test_tree();
-        let child = takia.new_leaf_with_context(Style::default(), HUNDRED_HUNDRED).unwrap();
+        let child = takia
+            .new_leaf_with_context(Style::default(), HUNDRED_HUNDRED)
+            .unwrap();
 
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(50.0), height: auto() },
+                    size: Size {
+                        width: Dimension::from_length(50.0),
+                        height: auto(),
+                    },
                     padding: Rect {
                         left: LengthPercentage::from_length(10.0),
                         right: LengthPercentage::from_length(10.0),
@@ -76,7 +99,9 @@ mod measure {
                 &[child],
             )
             .unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(node).unwrap().location.x, 0.0);
         assert_eq!(takia.layout(node).unwrap().location.y, 0.0);
@@ -94,21 +119,40 @@ mod measure {
         let mut takia = new_test_tree();
         let child0 = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 ..Default::default()
             })
             .unwrap();
 
-        let child1 = takia.new_leaf_with_context(Style { flex_grow: 1.0, ..Default::default() }, FIFTY_FIFTY).unwrap();
+        let child1 = takia
+            .new_leaf_with_context(
+                Style {
+                    flex_grow: 1.0,
+                    ..Default::default()
+                },
+                FIFTY_FIFTY,
+            )
+            .unwrap();
 
         let node = takia
             .new_with_children(
-                Style { size: Size { width: Dimension::from_length(100.0), height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 &[child0, child1],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child1).unwrap().size.width, 50.0);
         assert_eq!(takia.layout(child1).unwrap().size.height, 50.0);
@@ -119,22 +163,35 @@ mod measure {
         let mut takia = new_test_tree();
         let child0 = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 flex_shrink: 0.0,
                 ..Default::default()
             })
             .unwrap();
 
-        let child1 = takia.new_leaf_with_context(Style::default(), HUNDRED_FIFTY).unwrap();
+        let child1 = takia
+            .new_leaf_with_context(Style::default(), HUNDRED_FIFTY)
+            .unwrap();
 
         let node = takia
             .new_with_children(
-                Style { size: Size { width: Dimension::from_length(100.0), height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 &[child0, child1],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child1).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child1).unwrap().size.height, 50.0);
@@ -145,14 +202,20 @@ mod measure {
         let mut takia = new_test_tree();
         let child0 = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 ..Default::default()
             })
             .unwrap();
 
         let child1 = takia
             .new_leaf_with_context(
-                Style { flex_grow: 1.0, ..Default::default() },
+                Style {
+                    flex_grow: 1.0,
+                    ..Default::default()
+                },
                 TestNodeContext::aspect_ratio(10.0, 2.0),
             )
             .unwrap();
@@ -160,7 +223,10 @@ mod measure {
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: auto() },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: auto(),
+                    },
                     align_items: AlignItems::START,
                     ..Default::default()
                 },
@@ -168,7 +234,9 @@ mod measure {
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child1).unwrap().size.width, 50.0);
         assert_eq!(takia.layout(child1).unwrap().size.height, 100.0);
@@ -180,18 +248,26 @@ mod measure {
 
         let child0 = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 flex_shrink: 0.0,
                 ..Default::default()
             })
             .unwrap();
 
-        let child1 = takia.new_leaf_with_context(Style::default(), TestNodeContext::aspect_ratio(100.0, 2.0)).unwrap();
+        let child1 = takia
+            .new_leaf_with_context(Style::default(), TestNodeContext::aspect_ratio(100.0, 2.0))
+            .unwrap();
 
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: auto() },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: auto(),
+                    },
                     align_items: AlignItems::START,
                     ..Default::default()
                 },
@@ -199,7 +275,9 @@ mod measure {
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child1).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child1).unwrap().size.height, 200.0);
@@ -232,14 +310,19 @@ mod measure {
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, custom_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, custom_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 100.0);
@@ -250,13 +333,21 @@ mod measure {
         let mut takia = new_test_tree();
         let child = takia
             .new_leaf_with_context(
-                Style { size: Size { width: Dimension::from_length(50.0), height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: Dimension::from_length(50.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 HUNDRED_HUNDRED,
             )
             .unwrap();
 
         let node = takia.new_with_children(Style::default(), &[child]).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 50.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 100.0);
@@ -267,13 +358,21 @@ mod measure {
         let mut takia = new_test_tree();
         let child = takia
             .new_leaf_with_context(
-                Style { size: Size { width: auto(), height: Dimension::from_length(50.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: auto(),
+                        height: Dimension::from_length(50.0),
+                    },
+                    ..Default::default()
+                },
                 HUNDRED_HUNDRED,
             )
             .unwrap();
 
         let node = takia.new_with_children(Style::default(), &[child]).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 50.0);
@@ -283,12 +382,20 @@ mod measure {
     fn flex_basis_overrides_measure() {
         let mut takia = new_test_tree();
         let child0 = takia
-            .new_leaf(Style { flex_basis: Dimension::from_length(50.0), flex_grow: 1.0, ..Default::default() })
+            .new_leaf(Style {
+                flex_basis: Dimension::from_length(50.0),
+                flex_grow: 1.0,
+                ..Default::default()
+            })
             .unwrap();
 
         let child1 = takia
             .new_leaf_with_context(
-                Style { flex_basis: Dimension::from_length(50.0), flex_grow: 1.0, ..Default::default() },
+                Style {
+                    flex_basis: Dimension::from_length(50.0),
+                    flex_grow: 1.0,
+                    ..Default::default()
+                },
                 HUNDRED_HUNDRED,
             )
             .unwrap();
@@ -296,14 +403,19 @@ mod measure {
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(200.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(200.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child0, child1],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child0).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child0).unwrap().size.height, 100.0);
@@ -314,19 +426,26 @@ mod measure {
     #[test]
     fn stretch_overrides_measure() {
         let mut takia = new_test_tree();
-        let child = takia.new_leaf_with_context(Style::default(), FIFTY_FIFTY).unwrap();
+        let child = takia
+            .new_leaf_with_context(Style::default(), FIFTY_FIFTY)
+            .unwrap();
 
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 50.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 100.0);
@@ -341,39 +460,61 @@ mod measure {
             _style: &Style,
         ) -> LayoutOutput {
             assert_ne!(inputs.available_space.width, AvailableSpace::MinContent);
-            LayoutOutput::from_outer_size(Size { width: 10.0, height: 10.0 })
+            LayoutOutput::from_outer_size(Size {
+                width: 10.0,
+                height: 10.0,
+            })
         }
 
         let mut takia = TakiaTree::new();
         let child = takia
             .new_leaf_with_context(
-                Style { min_size: Size { width: length(10.0), height: auto() }, ..Default::default() },
+                Style {
+                    min_size: Size {
+                        width: length(10.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
                 (),
             )
             .unwrap();
         let root = takia.new_with_children(Style::default(), &[child]).unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, assert_not_min_content).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, assert_not_min_content)
+            .unwrap();
     }
 
     #[test]
     fn measure_absolute_child() {
         let mut takia = new_test_tree();
         let child = takia
-            .new_leaf_with_context(Style { position: Position::Absolute, ..Default::default() }, FIFTY_FIFTY)
+            .new_leaf_with_context(
+                Style {
+                    position: Position::Absolute,
+                    ..Default::default()
+                },
+                FIFTY_FIFTY,
+            )
             .unwrap();
 
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 50.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 50.0);
@@ -382,19 +523,29 @@ mod measure {
     #[test]
     fn ignore_invalid_measure() {
         let mut takia = new_test_tree();
-        let child = takia.new_leaf(Style { flex_grow: 1.0, ..Default::default() }).unwrap();
+        let child = takia
+            .new_leaf(Style {
+                flex_grow: 1.0,
+                ..Default::default()
+            })
+            .unwrap();
 
         let node = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(100.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child).unwrap().size.width, 100.0);
         assert_eq!(takia.layout(child).unwrap().size.height, 100.0);
@@ -403,9 +554,11 @@ mod measure {
 
 #[cfg(feature = "flexbox")]
 mod flex_measurement {
+    use takia::prelude::*;
     use takia::{
-        compute_flexbox_layout, compute_leaf_layout, prelude::*, Layout, LayoutFlexboxContainer, LayoutInput,
-        LayoutOutput, LayoutPartialTree, Overflow, Point, RequestedAxis, RunMode, TraversePartialTree,
+        Layout, LayoutFlexboxContainer, LayoutInput, LayoutOutput, LayoutPartialTree, Overflow,
+        Point, RequestedAxis, RunMode, TraversePartialTree, compute_flexbox_layout,
+        compute_leaf_layout,
     };
 
     const CONTAINER: NodeId = NodeId::new(0);
@@ -424,7 +577,11 @@ mod flex_measurement {
             Self: 'a;
 
         fn child_ids(&self, node: NodeId) -> Self::ChildIter<'_> {
-            let children = if node == CONTAINER { self.children } else { &[] };
+            let children = if node == CONTAINER {
+                self.children
+            } else {
+                &[]
+            };
             children.iter().copied()
         }
 
@@ -455,7 +612,12 @@ mod flex_measurement {
         fn set_unrounded_layout(&mut self, _: NodeId, _: &Layout) {}
 
         fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
-            compute_leaf_layout(inputs, self.get_core_container_style(node), |_, _| 0.0, |_, _| Size::ZERO)
+            compute_leaf_layout(
+                inputs,
+                self.get_core_container_style(node),
+                |_, _| 0.0,
+                |_, _| Size::ZERO,
+            )
         }
     }
 
@@ -478,42 +640,108 @@ mod flex_measurement {
         }
     }
 
-    fn assert_flex_size(style: Style, known_dimensions: Size<Option<f32>>, axis: RequestedAxis, expected: Size<f32>) {
+    fn assert_flex_size(
+        style: Style,
+        known_dimensions: Size<Option<f32>>,
+        axis: RequestedAxis,
+        expected: Size<f32>,
+    ) {
         for empty in [false, true] {
             let children = if empty { &[][..] } else { &[CHILD] };
-            let mut tree = FlexTree { style: &style, child_style: Style::DEFAULT, children };
+            let mut tree = FlexTree {
+                style: &style,
+                child_style: Style::DEFAULT,
+                children,
+            };
 
-            let inputs = LayoutInput { run_mode: RunMode::PerformLayout, known_dimensions, ..LayoutInput::HIDDEN };
+            let inputs = LayoutInput {
+                run_mode: RunMode::PerformLayout,
+                known_dimensions,
+                ..LayoutInput::HIDDEN
+            };
             let layout = compute_flexbox_layout(&mut tree, CONTAINER, inputs).size;
             let measure = compute_flexbox_layout(
                 &mut tree,
                 CONTAINER,
-                LayoutInput { run_mode: RunMode::ComputeSize, axis, ..inputs },
+                LayoutInput {
+                    run_mode: RunMode::ComputeSize,
+                    axis,
+                    ..inputs
+                },
             )
             .size;
 
             let requested_size = |size: Size<f32>| match axis {
                 RequestedAxis::Both => size,
-                RequestedAxis::Horizontal => Size { width: size.width, height: 0.0 },
-                RequestedAxis::Vertical => Size { width: 0.0, height: size.height },
+                RequestedAxis::Horizontal => Size {
+                    width: size.width,
+                    height: 0.0,
+                },
+                RequestedAxis::Vertical => Size {
+                    width: 0.0,
+                    height: size.height,
+                },
             };
-            assert_eq!(requested_size(layout), expected, "full layout (empty={empty})");
-            assert_eq!(requested_size(measure), expected, "size-only layout (empty={empty})");
+            assert_eq!(
+                requested_size(layout),
+                expected,
+                "full layout (empty={empty})"
+            );
+            assert_eq!(
+                requested_size(measure),
+                expected,
+                "size-only layout (empty={empty})"
+            );
         }
     }
 
     #[test]
     fn known_cross_size_obeys_min_max_and_padding_border_floor() {
-        let known_size = |height| Size { width: Some(100.0), height: Some(height) };
-        let expected_size = |height| Size { width: 100.0, height };
+        let known_size = |height| Size {
+            width: Some(100.0),
+            height: Some(height),
+        };
+        let expected_size = |height| Size {
+            width: 100.0,
+            height,
+        };
         let cases = [
-            (Style { min_size: Size { width: auto(), height: length(30.0) }, ..Style::DEFAULT }, 20.0, 30.0),
-            (Style { max_size: Size { width: auto(), height: length(30.0) }, ..Style::DEFAULT }, 40.0, 30.0),
             (
                 Style {
-                    padding: Rect { top: length(15.0), ..Rect::zero() },
-                    border: Rect { bottom: length(10.0), ..Rect::zero() },
-                    overflow: Point { x: Overflow::Scroll, y: Overflow::Visible },
+                    min_size: Size {
+                        width: auto(),
+                        height: length(30.0),
+                    },
+                    ..Style::DEFAULT
+                },
+                20.0,
+                30.0,
+            ),
+            (
+                Style {
+                    max_size: Size {
+                        width: auto(),
+                        height: length(30.0),
+                    },
+                    ..Style::DEFAULT
+                },
+                40.0,
+                30.0,
+            ),
+            (
+                Style {
+                    padding: Rect {
+                        top: length(15.0),
+                        ..Rect::zero()
+                    },
+                    border: Rect {
+                        bottom: length(10.0),
+                        ..Rect::zero()
+                    },
+                    overflow: Point {
+                        x: Overflow::Scroll,
+                        y: Overflow::Visible,
+                    },
                     scrollbar_width: 6.0,
                     ..Style::DEFAULT
                 },
@@ -522,9 +750,18 @@ mod flex_measurement {
             ),
             (
                 Style {
-                    padding: Rect { top: length(2.1), ..Rect::zero() },
-                    border: Rect { bottom: length(10.2), ..Rect::zero() },
-                    overflow: Point { x: Overflow::Scroll, y: Overflow::Visible },
+                    padding: Rect {
+                        top: length(2.1),
+                        ..Rect::zero()
+                    },
+                    border: Rect {
+                        bottom: length(10.2),
+                        ..Rect::zero()
+                    },
+                    overflow: Point {
+                        x: Overflow::Scroll,
+                        y: Overflow::Visible,
+                    },
                     scrollbar_width: 6.0,
                     ..Style::DEFAULT
                 },
@@ -533,7 +770,12 @@ mod flex_measurement {
             ),
         ];
         for (style, known_height, expected_height) in cases {
-            assert_flex_size(style, known_size(known_height), RequestedAxis::Both, expected_size(expected_height));
+            assert_flex_size(
+                style,
+                known_size(known_height),
+                RequestedAxis::Both,
+                expected_size(expected_height),
+            );
         }
     }
 
@@ -542,26 +784,51 @@ mod flex_measurement {
         assert_flex_size(
             Style {
                 flex_direction: FlexDirection::Column,
-                min_size: Size { width: length(30.0), height: auto() },
+                min_size: Size {
+                    width: length(30.0),
+                    height: auto(),
+                },
                 ..Style::DEFAULT
             },
-            Size { width: Some(20.0), height: None },
+            Size {
+                width: Some(20.0),
+                height: None,
+            },
             RequestedAxis::Horizontal,
-            Size { width: 30.0, height: 0.0 },
+            Size {
+                width: 30.0,
+                height: 0.0,
+            },
         );
     }
 
     #[test]
     fn known_fractional_main_size_is_not_reconstructed_from_inner_size() {
         for (flex_direction, expected) in [
-            (FlexDirection::Row, Size { width: 12.3, height: 100.0 }),
-            (FlexDirection::Column, Size { width: 100.0, height: 12.3 }),
+            (
+                FlexDirection::Row,
+                Size {
+                    width: 12.3,
+                    height: 100.0,
+                },
+            ),
+            (
+                FlexDirection::Column,
+                Size {
+                    width: 100.0,
+                    height: 12.3,
+                },
+            ),
         ] {
             assert_flex_size(
                 Style {
                     flex_direction,
                     size: expected.map(length),
-                    padding: Rect { top: length(2.1), left: length(2.1), ..Rect::zero() },
+                    padding: Rect {
+                        top: length(2.1),
+                        left: length(2.1),
+                        ..Rect::zero()
+                    },
                     ..Style::DEFAULT
                 },
                 Size::NONE,

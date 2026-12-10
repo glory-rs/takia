@@ -7,6 +7,16 @@ on:
 permissions:
   contents: read
 jobs:
+  spelling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+        with:
+          config: typos.toml
   windows:
     name: validate-windows
     runs-on: windows-latest
@@ -28,17 +38,23 @@ jobs:
           python-version: '3.13'
       - name: Prepare compiler
         run: |
-          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup toolchain install 1.99.0 --profile minimal --component clippy
           if ($LASTEXITCODE) { throw 'Toolchain installation failed' }
-          rustup default 1.95.0
+          rustup toolchain install nightly --profile minimal --component rustfmt
+          if ($LASTEXITCODE) { throw 'Nightly rustfmt installation failed' }
+          rustup default 1.99.0
           python scripts/library_lockfiles.py
           if ($LASTEXITCODE) { throw 'Library dependency resolution failed' }
       - name: Validate source and release plan
         run: |
           python scripts/release.py
           if ($LASTEXITCODE) { throw 'Release plan failed' }
-          cargo fmt --all -- --check
+          cargo +nightly fmt --all -- --check
           if ($LASTEXITCODE) { throw 'Formatting failed' }
+          foreach ($manifest in @('benches/Cargo.toml', 'examples/parley/Cargo.toml')) {
+            cargo +nightly fmt --manifest-path $manifest -- --check
+            if ($LASTEXITCODE) { throw "Formatting failed: $manifest" }
+          }
       - name: Tests and compilation
         run: |
           cargo test --locked --all-features

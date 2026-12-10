@@ -17,7 +17,10 @@ fn float_no_higher_than_earlier_floats() {
     let block = |width: f32, height: f32, float: Float| Style {
         display: Display::Block,
         float,
-        size: Size { width: length(width), height: length(height) },
+        size: Size {
+            width: length(width),
+            height: length(height),
+        },
         ..Default::default()
     };
 
@@ -31,7 +34,10 @@ fn float_no_higher_than_earlier_floats() {
         .new_with_children(
             Style {
                 display: Display::Block,
-                size: Size { width: length(400.0), height: auto() },
+                size: Size {
+                    width: length(400.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
             &[spacer, float_a, float_b, float_c],
@@ -66,15 +72,27 @@ fn clear_past_zero_width_float() {
         .new_leaf(Style {
             display: Display::Block,
             float: Float::Left,
-            size: Size { width: auto(), height: length(1.0) },
+            size: Size {
+                width: auto(),
+                height: length(1.0),
+            },
             ..Default::default()
         })
         .unwrap();
-    let cleared = takia.new_leaf(Style { display: Display::Block, clear: Clear::Left, ..Default::default() }).unwrap();
+    let cleared = takia
+        .new_leaf(Style {
+            display: Display::Block,
+            clear: Clear::Left,
+            ..Default::default()
+        })
+        .unwrap();
     let sibling = takia
         .new_leaf(Style {
             display: Display::Block,
-            margin: Rect { top: length(99.0), ..Rect::zero() },
+            margin: Rect {
+                top: length(99.0),
+                ..Rect::zero()
+            },
             ..Default::default()
         })
         .unwrap();
@@ -83,13 +101,24 @@ fn clear_past_zero_width_float() {
         .new_with_children(
             Style {
                 display: Display::Block,
-                size: Size { width: length(100.0), height: auto() },
+                size: Size {
+                    width: length(100.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
             &[floated, cleared, sibling],
         )
         .unwrap();
-    let root = takia.new_with_children(Style { display: Display::Block, ..Default::default() }, &[container]).unwrap();
+    let root = takia
+        .new_with_children(
+            Style {
+                display: Display::Block,
+                ..Default::default()
+            },
+            &[container],
+        )
+        .unwrap();
 
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
@@ -103,13 +132,23 @@ fn float_block(width: f32, height: f32, float: Float) -> Style {
     Style {
         display: Display::Block,
         float,
-        size: Size { width: length(width), height: length(height) },
+        size: Size {
+            width: length(width),
+            height: length(height),
+        },
         ..Default::default()
     }
 }
 
 fn root_style(width: f32) -> Style {
-    Style { display: Display::Block, size: Size { width: length(width), height: auto() }, ..Default::default() }
+    Style {
+        display: Display::Block,
+        size: Size {
+            width: length(width),
+            height: auto(),
+        },
+        ..Default::default()
+    }
 }
 
 /// Regression test for <https://wpt.live/css/CSS2/floats/floats-rule3-outside-left-001.xht>
@@ -120,12 +159,19 @@ fn root_style(width: f32) -> Style {
 fn oversized_float_overflows_containing_block() {
     let mut takia = new_test_tree();
 
-    let float_a = takia.new_leaf(float_block(150.0, 50.0, Float::Left)).unwrap();
-    let root = takia.new_with_children(root_style(100.0), &[float_a]).unwrap();
+    let float_a = takia
+        .new_leaf(float_block(150.0, 50.0, Float::Left))
+        .unwrap();
+    let root = takia
+        .new_with_children(root_style(100.0), &[float_a])
+        .unwrap();
 
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
-    assert_eq!(takia.layout(float_a).unwrap().location, Point { x: 0.0, y: 0.0 });
+    assert_eq!(
+        takia.layout(float_a).unwrap().location,
+        Point { x: 0.0, y: 0.0 }
+    );
 }
 
 /// CSS2 float rules 3 & 7: a float with another float beside it must not overlap that float
@@ -135,29 +181,52 @@ fn float_beside_existing_float_moves_down_instead_of_overflowing() {
     let mut takia = new_test_tree();
 
     // Rule 3: an opposite-direction float that doesn't fit must move down, not overlap
-    let left = takia.new_leaf(float_block(60.0, 50.0, Float::Left)).unwrap();
-    let right = takia.new_leaf(float_block(60.0, 50.0, Float::Right)).unwrap();
+    let left = takia
+        .new_leaf(float_block(60.0, 50.0, Float::Left))
+        .unwrap();
+    let right = takia
+        .new_leaf(float_block(60.0, 50.0, Float::Right))
+        .unwrap();
     // Rule 7: a same-direction float that doesn't fit must move down, not overflow the
     // containing block's trailing edge
-    let left2 = takia.new_leaf(float_block(60.0, 50.0, Float::Left)).unwrap();
+    let left2 = takia
+        .new_leaf(float_block(60.0, 50.0, Float::Left))
+        .unwrap();
 
-    let root = takia.new_with_children(root_style(100.0), &[left, right, left2]).unwrap();
+    let root = takia
+        .new_with_children(root_style(100.0), &[left, right, left2])
+        .unwrap();
 
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
-    assert_eq!(takia.layout(left).unwrap().location, Point { x: 0.0, y: 0.0 });
-    assert_eq!(takia.layout(right).unwrap().location, Point { x: 40.0, y: 50.0 });
-    assert_eq!(takia.layout(left2).unwrap().location, Point { x: 0.0, y: 100.0 });
+    assert_eq!(
+        takia.layout(left).unwrap().location,
+        Point { x: 0.0, y: 0.0 }
+    );
+    assert_eq!(
+        takia.layout(right).unwrap().location,
+        Point { x: 40.0, y: 50.0 }
+    );
+    assert_eq!(
+        takia.layout(left2).unwrap().location,
+        Point { x: 0.0, y: 100.0 }
+    );
 }
 
 /// Regression test for auto-margins-used-values-with-floats.tentative.html.
 #[test]
 fn auto_margins_include_float_avoidance_offsets() {
     for direction in [Direction::Ltr, Direction::Rtl] {
-        for (left_float_width, right_float_width) in [(0.0, 20.0), (20.0, 0.0), (20.0, 20.0), (0.0, 0.0)] {
+        for (left_float_width, right_float_width) in
+            [(0.0, 20.0), (20.0, 0.0), (20.0, 20.0), (0.0, 0.0)]
+        {
             let mut takia = new_test_tree();
-            let left_float = takia.new_leaf(float_block(left_float_width, 40.0, Float::Left)).unwrap();
-            let right_float = takia.new_leaf(float_block(right_float_width, 40.0, Float::Right)).unwrap();
+            let left_float = takia
+                .new_leaf(float_block(left_float_width, 40.0, Float::Left))
+                .unwrap();
+            let right_float = takia
+                .new_leaf(float_block(right_float_width, 40.0, Float::Right))
+                .unwrap();
             let auto_sides = [(true, true), (true, false), (false, true)];
             let boxes: Vec<_> = auto_sides
                 .iter()
@@ -166,7 +235,10 @@ fn auto_margins_include_float_avoidance_offsets() {
                         .new_leaf(Style {
                             display: Display::FlowRoot,
                             direction,
-                            size: Size { width: length(40.0), height: length(10.0) },
+                            size: Size {
+                                width: length(40.0),
+                                height: length(10.0),
+                            },
                             margin: Rect {
                                 left: if left_auto { auto() } else { zero() },
                                 right: if right_auto { auto() } else { zero() },
@@ -178,14 +250,25 @@ fn auto_margins_include_float_avoidance_offsets() {
                         .unwrap()
                 })
                 .collect();
-            let children: Vec<_> = [left_float, right_float].into_iter().chain(boxes.iter().copied()).collect();
+            let children: Vec<_> = [left_float, right_float]
+                .into_iter()
+                .chain(boxes.iter().copied())
+                .collect();
             let root = takia
                 .new_with_children(
                     Style {
                         display: Display::FlowRoot,
                         direction,
-                        size: Size { width: length(100.0), height: auto() },
-                        padding: Rect { left: length(5.0), right: length(5.0), top: length(5.0), bottom: length(5.0) },
+                        size: Size {
+                            width: length(100.0),
+                            height: auto(),
+                        },
+                        padding: Rect {
+                            left: length(5.0),
+                            right: length(5.0),
+                            top: length(5.0),
+                            bottom: length(5.0),
+                        },
                         ..Default::default()
                     },
                     &children,
@@ -194,18 +277,44 @@ fn auto_margins_include_float_avoidance_offsets() {
 
             takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
-            for (index, (&node, &(left_auto, right_auto))) in boxes.iter().zip(&auto_sides).enumerate() {
+            for (index, (&node, &(left_auto, right_auto))) in
+                boxes.iter().zip(&auto_sides).enumerate()
+            {
                 let layout = takia.layout(node).unwrap();
                 let free_space = 90.0 - left_float_width - right_float_width - 40.0;
-                let alignment_margin = free_space / (u8::from(left_auto) + u8::from(right_auto)) as f32;
+                let alignment_margin =
+                    free_space / (u8::from(left_auto) + u8::from(right_auto)) as f32;
                 let left_gap = if left_auto { alignment_margin } else { 0.0 };
                 assert_eq!(
                     layout.location,
-                    Point { x: 5.0 + left_float_width + left_gap, y: 5.0 + index as f32 * 10.0 }
+                    Point {
+                        x: 5.0 + left_float_width + left_gap,
+                        y: 5.0 + index as f32 * 10.0
+                    }
                 );
-                assert_eq!(layout.size, Size { width: 40.0, height: 10.0 });
-                assert_eq!(layout.margin.left, if left_auto { left_float_width + alignment_margin } else { 0.0 });
-                assert_eq!(layout.margin.right, if right_auto { right_float_width + alignment_margin } else { 0.0 });
+                assert_eq!(
+                    layout.size,
+                    Size {
+                        width: 40.0,
+                        height: 10.0
+                    }
+                );
+                assert_eq!(
+                    layout.margin.left,
+                    if left_auto {
+                        left_float_width + alignment_margin
+                    } else {
+                        0.0
+                    }
+                );
+                assert_eq!(
+                    layout.margin.right,
+                    if right_auto {
+                        right_float_width + alignment_margin
+                    } else {
+                        0.0
+                    }
+                );
                 assert_eq!(layout.margin.top, 0.0);
                 assert_eq!(layout.margin.bottom, 0.0);
             }
@@ -217,31 +326,63 @@ fn auto_margins_include_float_avoidance_offsets() {
 fn float_avoiding_auto_margins_in_nested_block_ignore_relative_insets_and_clearance() {
     for direction in [Direction::Ltr, Direction::Rtl] {
         let mut takia = new_test_tree();
-        let left_float = takia.new_leaf(float_block(40.0, 40.0, Float::Left)).unwrap();
-        let right_float = takia.new_leaf(float_block(60.0, 40.0, Float::Right)).unwrap();
+        let left_float = takia
+            .new_leaf(float_block(40.0, 40.0, Float::Left))
+            .unwrap();
+        let right_float = takia
+            .new_leaf(float_block(60.0, 40.0, Float::Right))
+            .unwrap();
         let box_style = Style {
             display: Display::FlowRoot,
             direction,
-            size: Size { width: length(40.0), height: length(10.0) },
-            margin: Rect { left: auto(), right: auto(), top: zero(), bottom: zero() },
+            size: Size {
+                width: length(40.0),
+                height: length(10.0),
+            },
+            margin: Rect {
+                left: auto(),
+                right: auto(),
+                top: zero(),
+                bottom: zero(),
+            },
             ..Default::default()
         };
         let relative_box = takia
             .new_leaf(Style {
                 position: Position::Relative,
-                inset: Rect { left: length(7.0), ..Rect::auto() },
+                inset: Rect {
+                    left: length(7.0),
+                    ..Rect::auto()
+                },
                 ..box_style.clone()
             })
             .unwrap();
-        let cleared_box = takia.new_leaf(Style { clear: Clear::Both, ..box_style }).unwrap();
+        let cleared_box = takia
+            .new_leaf(Style {
+                clear: Clear::Both,
+                ..box_style
+            })
+            .unwrap();
         let nested = takia
             .new_with_children(
                 Style {
                     display: Display::Block,
                     direction,
-                    margin: Rect { left: length(20.0), right: length(30.0), ..Rect::zero() },
-                    padding: Rect { left: length(5.0), right: length(7.0), ..Rect::zero() },
-                    border: Rect { left: length(3.0), right: length(5.0), ..Rect::zero() },
+                    margin: Rect {
+                        left: length(20.0),
+                        right: length(30.0),
+                        ..Rect::zero()
+                    },
+                    padding: Rect {
+                        left: length(5.0),
+                        right: length(7.0),
+                        ..Rect::zero()
+                    },
+                    border: Rect {
+                        left: length(3.0),
+                        right: length(5.0),
+                        ..Rect::zero()
+                    },
                     ..Default::default()
                 },
                 &[relative_box, cleared_box],
@@ -252,8 +393,16 @@ fn float_avoiding_auto_margins_in_nested_block_ignore_relative_insets_and_cleara
                 Style {
                     display: Display::FlowRoot,
                     direction,
-                    size: Size { width: length(200.0), height: auto() },
-                    padding: Rect { left: length(10.0), right: length(10.0), top: length(10.0), bottom: length(10.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: auto(),
+                    },
+                    padding: Rect {
+                        left: length(10.0),
+                        right: length(10.0),
+                        top: length(10.0),
+                        bottom: length(10.0),
+                    },
                     ..Default::default()
                 },
                 &[left_float, right_float, nested],

@@ -338,7 +338,7 @@ Float support is feature flagged by the `float_layout` feature.
 
 ### Support for parsing styles from CSS string (#929)
 
-All of Taffy's style types (except the top-level `Style` struct) now have `FromStr` implementations that parses the type from the CSS representation of that value (e.g. `30px` or `50%` for `LengthPercentage`. A future version of Taffy will likely add support for parsing `Style` from `;`-seperated CSS.
+All of Taffy's style types (except the top-level `Style` struct) now have `FromStr` implementations that parses the type from the CSS representation of that value (e.g. `30px` or `50%` for `LengthPercentage`. A future version of Taffy will likely add support for parsing `Style` from `;`-separated CSS.
 
 CSS parsing is feature flagged by the `parse` feature.
 
@@ -364,7 +364,7 @@ Additionally the `parse_faster` feature enables optimizations for faster parsing
 
 ### Fixed
 
-- Fix wrong size propogation for absolute elements (#878)
+- Fix wrong size propagation for absolute elements (#878)
 - Fix bounds check in CellOccupancyMatrix::last_of_type (#890)
 - Use doc_cfg instead of doc_auto_cfg (#868)
 
@@ -396,7 +396,7 @@ it has a `PhantomData` field of that type to make type inference work.
 - Renamed `TrackSizingFunction` to `GridTemplateComponent`
 - Renamed `NonRepeatedTrackSizingFunction` to `TrackSizingFunction`
 - The `Repeat` variant of `GridTemplateComponent` now contains a new `GridTemplateRepetition` struct, which allows
-  line names to be specifed in addition to tracks.
+  line names to be specified in addition to tracks.
 - The way that grid styles are exposed in the low-level API is now a lot more generic with many associated types.
 
 ### Added
@@ -636,7 +636,7 @@ Support for [CSS Block layout](https://developer.mozilla.org/en-US/docs/Web/CSS/
 
 Support has been added for a new `overflow` style property with `Visible`, `Clip`, `Hidden`, and `Scroll` values (`Auto` is not currently implemented). Additionally a `scrollbar_width` property has been added to control the size of scrollbars for nodes with `Overflow::Scroll` set.
 
-- Overflow is settable indpendently in each axis.
+- Overflow is settable independently in each axis.
 - `Visible` and `Clip` will produce layouts equivalent to the Taffy 0.3. `Clip` will affect the new `content_size` output by restricting it to the available space.
 - `Hidden` and `Scroll` affect layout by changing the automatic minimum size of Flexbox and Grid children
 - `Scroll` additionally reserves `scrollbar_width` pixels for a scrollbar in the opposite axis to which scrolling is enabled. `Scroll` with `scrollbar_width` set to zero is equivalent to `Hidden`.

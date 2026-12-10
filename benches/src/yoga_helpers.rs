@@ -10,8 +10,8 @@ use super::{BuildTree, BuildTreeExt, GenStyle};
 pub mod yg {
     pub use ordered_float::OrderedFloat;
     pub use slotmap::{DefaultKey, SlotMap};
-    pub use yoga::types::*;
     pub use yoga::Node;
+    pub use yoga::types::*;
 
     pub type NodeId = DefaultKey;
     pub type YogaTree = SlotMap<DefaultKey, Node>;
@@ -37,10 +37,19 @@ impl<R: Rng, G: GenStyle<TakiaStyle>> BuildTree<R, G> for YogaTreeBuilder<R, G> 
     fn with_rng(mut rng: R, mut style_generator: G) -> Self {
         let mut tree = SlotMap::new();
         let root = create_yg_node(&mut tree, &style_generator.create_root_style(&mut rng), &[]);
-        YogaTreeBuilder { rng, style_generator, tree, root }
+        YogaTreeBuilder {
+            rng,
+            style_generator,
+            tree,
+            root,
+        }
     }
 
-    fn compute_layout_inner(&mut self, available_width: Option<f32>, available_height: Option<f32>) {
+    fn compute_layout_inner(
+        &mut self,
+        available_width: Option<f32>,
+        available_height: Option<f32>,
+    ) {
         self.tree[self.root].calculate_layout(
             available_width.unwrap_or(f32::INFINITY),
             available_height.unwrap_or(f32::INFINITY),
@@ -49,8 +58,9 @@ impl<R: Rng, G: GenStyle<TakiaStyle>> BuildTree<R, G> for YogaTreeBuilder<R, G> 
     }
 
     fn mark_all_dirty(&mut self) {
-        // Yoga only allows nodes with a measure function to be marked as dirty directly. But it also marks nodes
-        // as dirty when their style changes, so we change a style and then immediately change it back.
+        // Yoga only allows nodes with a measure function to be marked as dirty directly. But it
+        // also marks nodes as dirty when their style changes, so we change a style and then
+        // immediately change it back.
         for node in self.tree.values_mut() {
             let flex_grow = node.get_flex_grow();
             node.set_flex_grow(flex_grow + 1.0);
@@ -93,30 +103,34 @@ impl<G: GenStyle<TakiaStyle>> BuildTreeExt<G> for YogaTreeBuilder<ChaCha8Rng, G>
 
 // impl<R: Rng, G: GenStyle<TakiaStyle>> YogaTreeBuilder<R, G> {
 //     /// Create a YogaTreeBuilder with a standard rng from a style generator
-//     fn new<NG: GenStyle<TakiaStyle>>(mut style_generator: NG) -> YogaTreeBuilder<ChaCha8Rng, NG> {
-//         let mut rng = ChaCha8Rng::seed_from_u64(STANDARD_RNG_SEED);
+//     fn new<NG: GenStyle<TakiaStyle>>(mut style_generator: NG) -> YogaTreeBuilder<ChaCha8Rng, NG>
+// {         let mut rng = ChaCha8Rng::seed_from_u64(STANDARD_RNG_SEED);
 //         let mut tree = SlotMap::new();
 //         let root = create_yg_node(&mut tree, &style_generator.create_root_style(&mut rng), &[]);
 //         YogaTreeBuilder { rng, style_generator, tree, root }
 //     }
 
 //     /// Create a YogaTreeBuilder with a standard rng from a style generator
-//     fn with_seed<NG: GenStyle<TakiaStyle>>(seed: u64, mut style_generator: NG) -> YogaTreeBuilder<ChaCha8Rng, NG> {
-//         let mut rng = ChaCha8Rng::seed_from_u64(seed);
+//     fn with_seed<NG: GenStyle<TakiaStyle>>(seed: u64, mut style_generator: NG) ->
+// YogaTreeBuilder<ChaCha8Rng, NG> {         let mut rng = ChaCha8Rng::seed_from_u64(seed);
 //         let mut tree = SlotMap::new();
 //         let root = create_yg_node(&mut tree, &style_generator.create_root_style(&mut rng), &[]);
 //         YogaTreeBuilder { rng, style_generator, tree, root }
 //     }
 
 //     /// Create a YogaTreeBuilder from a random number generator and a style generator
-//     fn with_rng<NR: Rng, NG: GenStyle<TakiaStyle>>(mut rng: NR, mut style_generator: NG) -> YogaTreeBuilder<NR, NG> {
-//         let mut tree = SlotMap::new();
+//     fn with_rng<NR: Rng, NG: GenStyle<TakiaStyle>>(mut rng: NR, mut style_generator: NG) ->
+// YogaTreeBuilder<NR, NG> {         let mut tree = SlotMap::new();
 //         let root = create_yg_node(&mut tree, &style_generator.create_root_style(&mut rng), &[]);
 //         YogaTreeBuilder { rng, style_generator, tree, root }
 //     }
 // }
 
-fn create_yg_node(tree: &mut yg::YogaTree, style: &tf::Style, children: &[yg::DefaultKey]) -> yg::DefaultKey {
+fn create_yg_node(
+    tree: &mut yg::YogaTree,
+    style: &tf::Style,
+    children: &[yg::DefaultKey],
+) -> yg::DefaultKey {
     let mut node = yg::Node::new();
     apply_takia_style(&mut node, &style);
     for (i, child) in children.into_iter().enumerate() {
@@ -125,7 +139,10 @@ fn create_yg_node(tree: &mut yg::YogaTree, style: &tf::Style, children: &[yg::De
     tree.insert(node)
 }
 
-pub fn new_default_style_with_children(tree: &mut yg::YogaTree, children: &[yg::DefaultKey]) -> yg::DefaultKey {
+pub fn new_default_style_with_children(
+    tree: &mut yg::YogaTree,
+    children: &[yg::DefaultKey],
+) -> yg::DefaultKey {
     let mut node = yg::Node::new();
     for (i, child) in children.into_iter().enumerate() {
         node.insert_child(&mut tree[*child], i);
@@ -133,7 +150,11 @@ pub fn new_default_style_with_children(tree: &mut yg::YogaTree, children: &[yg::
     tree.insert(node)
 }
 
-fn set_node_children(tree: &mut yg::YogaTree, node_id: yg::DefaultKey, children: &[yg::DefaultKey]) {
+fn set_node_children(
+    tree: &mut yg::YogaTree,
+    node_id: yg::DefaultKey,
+    children: &[yg::DefaultKey],
+) {
     // TODO: clear existing children.
     for (i, child_id) in children.into_iter().enumerate() {
         let [node, child] = tree.get_disjoint_mut([node_id, *child_id]).unwrap();
@@ -189,7 +210,9 @@ fn content_into_align(align: tf::AlignContent) -> yg::Align {
 fn content_into_justify(align: tf::JustifyContent) -> yg::Justify {
     match align.keyword {
         tf::AlignContentKeyword::Normal => yg::Justify::FlexStart,
-        tf::AlignContentKeyword::FlexStart | tf::AlignContentKeyword::Start => yg::Justify::FlexStart,
+        tf::AlignContentKeyword::FlexStart | tf::AlignContentKeyword::Start => {
+            yg::Justify::FlexStart
+        }
         tf::AlignContentKeyword::FlexEnd | tf::AlignContentKeyword::End => yg::Justify::FlexEnd,
         tf::AlignContentKeyword::Center => yg::Justify::Center,
         tf::AlignContentKeyword::SpaceBetween => yg::Justify::SpaceBetween,
@@ -257,7 +280,12 @@ fn apply_takia_style(node: &mut yg::Node, style: &tf::Style) {
 
     // alignment
     node.set_align_items(items_into_align(style.align_items));
-    node.set_align_self(style.align_self.map(items_into_align).unwrap_or(yg::Align::Auto));
+    node.set_align_self(
+        style
+            .align_self
+            .map(items_into_align)
+            .unwrap_or(yg::Align::Auto),
+    );
     node.set_align_content(content_into_align(style.align_content));
     node.set_justify_content(content_into_justify(style.justify_content));
 

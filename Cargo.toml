@@ -7,7 +7,7 @@ authors = [
     "Nico Burns <nico@nicoburns.com>",
 ]
 edition = "2021"
-rust-version = "1.95"
+rust-version = "1.99"
 include = ["src/**/*", "examples/**/*", "Cargo.toml", "README.md", "LICENSE*", "UPSTREAM.md", "RELEASING.md"]
 description = "Glory-maintained Taffy fork with corrected fractional flex gap layout"
 repository = "https://github.com/glory-rs/takia"

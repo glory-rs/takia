@@ -1,11 +1,8 @@
 //! Style type for representing available space as a sizing constraint
-use crate::{
-    prelude::{FromLength, TakiaMaxContent, TakiaMinContent, TakiaZero},
-    Size,
-};
-
+use crate::Size;
+use crate::prelude::{FromLength, TakiaMaxContent, TakiaMinContent, TakiaZero};
 #[cfg(feature = "parse")]
-use crate::util::parse::{from_str_from_css, CssParseResult, FromCss, Parser, Token};
+use crate::util::parse::{CssParseResult, FromCss, Parser, Token, from_str_from_css};
 
 /// The amount of space available to a node in a given axis
 /// <https://www.w3.org/TR/css-sizing-3/#available>
@@ -14,9 +11,11 @@ use crate::util::parse::{from_str_from_css, CssParseResult, FromCss, Parser, Tok
 pub enum AvailableSpace {
     /// The amount of space available is the specified number of pixels
     Definite(f32),
-    /// The amount of space available is indefinite and the node should be laid out under a min-content constraint
+    /// The amount of space available is indefinite and the node should be laid out under a
+    /// min-content constraint
     MinContent,
-    /// The amount of space available is indefinite and the node should be laid out under a max-content constraint
+    /// The amount of space available is indefinite and the node should be laid out under a
+    /// max-content constraint
     MaxContent,
 }
 impl TakiaZero for AvailableSpace {
@@ -96,7 +95,8 @@ impl AvailableSpace {
         self.into_option().unwrap_or_else(default_cb)
     }
 
-    /// If passed value is Some then return AvailableSpace::Definite containing that value, else return self
+    /// If passed value is Some then return AvailableSpace::Definite containing that value, else
+    /// return self
     pub fn maybe_set(self, value: Option<f32>) -> AvailableSpace {
         match value {
             Some(value) => AvailableSpace::Definite(value),
@@ -104,7 +104,8 @@ impl AvailableSpace {
         }
     }
 
-    /// If passed value is Some then return AvailableSpace::Definite containing that value, else return self
+    /// If passed value is Some then return AvailableSpace::Definite containing that value, else
+    /// return self
     pub fn map_definite_value(self, map_function: impl FnOnce(f32) -> f32) -> AvailableSpace {
         match self {
             AvailableSpace::Definite(value) => AvailableSpace::Definite(map_function(value)),
@@ -152,11 +153,18 @@ impl From<Option<f32>> for AvailableSpace {
 impl Size<AvailableSpace> {
     /// Convert `Size<AvailableSpace>` into `Size<Option<f32>>`
     pub fn into_options(self) -> Size<Option<f32>> {
-        Size { width: self.width.into_option(), height: self.height.into_option() }
+        Size {
+            width: self.width.into_option(),
+            height: self.height.into_option(),
+        }
     }
 
-    /// If passed value is Some then return AvailableSpace::Definite containing that value, else return self
+    /// If passed value is Some then return AvailableSpace::Definite containing that value, else
+    /// return self
     pub fn maybe_set(self, value: Size<Option<f32>>) -> Size<AvailableSpace> {
-        Size { width: self.width.maybe_set(value.width), height: self.height.maybe_set(value.height) }
+        Size {
+            width: self.width.maybe_set(value.width),
+            height: self.height.maybe_set(value.height),
+        }
     }
 }

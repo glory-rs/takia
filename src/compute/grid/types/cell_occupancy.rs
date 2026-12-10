@@ -1,13 +1,14 @@
 //! Contains CellOccupancyMatrix used to track occupied cells during grid placement
-use super::TrackCounts;
-use crate::compute::grid::OriginZeroLine;
-use crate::geometry::AbsoluteAxis;
-use crate::geometry::Line;
-use crate::util::sys::{new_vec_with_capacity, Vec};
 use core::cmp::{max, min};
 use core::fmt::Debug;
 use core::ops::Range;
+
 use smallvec::SmallVec;
+
+use super::TrackCounts;
+use crate::compute::grid::OriginZeroLine;
+use crate::geometry::{AbsoluteAxis, Line};
+use crate::util::sys::{Vec, new_vec_with_capacity};
 
 /// The occupancy state of a single grid cell
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
@@ -17,7 +18,8 @@ pub(crate) enum CellOccupancyState {
     Unoccupied,
     /// Indicates that a grid cell is occupied by a definitely placed item
     DefinitelyPlaced,
-    /// Indicates that a grid cell is occupied by an item that was placed by the auto placement algorithm
+    /// Indicates that a grid cell is occupied by an item that was placed by the auto placement
+    /// algorithm
     AutoPlaced,
 }
 
@@ -25,7 +27,8 @@ pub(crate) enum CellOccupancyState {
 /// along the track (so for a row track, the range spans column lines and vice versa).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct OccupiedInterval {
-    /// The range of cells covered by this interval (start line..end line in OriginZero coordinates)
+    /// The range of cells covered by this interval (start line..end line in OriginZero
+    /// coordinates)
     range: Range<i16>,
     /// The occupancy state of every cell within this interval
     state: CellOccupancyState,
@@ -96,14 +99,23 @@ impl TrackIntervals {
             if interval.range.end <= range.start {
                 result.push(interval.clone());
             } else if interval.range.start < range.start {
-                result.push(OccupiedInterval { range: interval.range.start..range.start, state: interval.state });
+                result.push(OccupiedInterval {
+                    range: interval.range.start..range.start,
+                    state: interval.state,
+                });
             }
         }
 
-        // The painted range, merged with the preceding interval if it touches and has the same state
+        // The painted range, merged with the preceding interval if it touches and has the same
+        // state
         match result.last_mut() {
-            Some(last) if last.state == state && last.range.end == range.start => last.range.end = range.end,
-            _ => result.push(OccupiedInterval { range: range.clone(), state }),
+            Some(last) if last.state == state && last.range.end == range.start => {
+                last.range.end = range.end
+            }
+            _ => result.push(OccupiedInterval {
+                range: range.clone(),
+                state,
+            }),
         }
 
         // Intervals (or partial intervals) entirely after the painted range
@@ -111,12 +123,17 @@ impl TrackIntervals {
             let trimmed = if interval.range.start >= range.end {
                 interval.clone()
             } else if interval.range.end > range.end {
-                OccupiedInterval { range: range.end..interval.range.end, state: interval.state }
+                OccupiedInterval {
+                    range: range.end..interval.range.end,
+                    state: interval.state,
+                }
             } else {
                 continue;
             };
             match result.last_mut() {
-                Some(last) if last.state == trimmed.state && last.range.end == trimmed.range.start => {
+                Some(last)
+                    if last.state == trimmed.state && last.range.end == trimmed.range.start =>
+                {
                     last.range.end = trimmed.range.end
                 }
                 _ => result.push(trimmed),
@@ -142,8 +159,9 @@ impl TrackIntervals {
     }
 }
 
-/// A dynamically sized matrix (2d grid) which tracks the occupancy of each grid cell during auto-placement.
-/// It also keeps tabs on how many tracks there are and which tracks are implicit and which are explicit.
+/// A dynamically sized matrix (2d grid) which tracks the occupancy of each grid cell during
+/// auto-placement. It also keeps tabs on how many tracks there are and which tracks are implicit
+/// and which are explicit.
 ///
 /// Occupancy is stored sparsely as per-track interval lists (in both orientations), so memory usage
 /// is proportional to the number of placed items rather than the total number of grid cells.
@@ -195,14 +213,20 @@ impl Debug for CellOccupancyMatrix {
 }
 
 impl CellOccupancyMatrix {
-    /// Create a CellOccupancyMatrix given a set of provisional track counts. The grid can expand as needed to fit more tracks,
-    /// the provisional track counts represent a best effort attempt to avoid the extra allocations this requires.
+    /// Create a CellOccupancyMatrix given a set of provisional track counts. The grid can expand as
+    /// needed to fit more tracks, the provisional track counts represent a best effort attempt to
+    /// avoid the extra allocations this requires.
     pub fn with_track_counts(columns: TrackCounts, rows: TrackCounts) -> Self {
         let mut row_intervals = new_vec_with_capacity(rows.len());
         row_intervals.resize(rows.len(), TrackIntervals::default());
         let mut column_intervals = new_vec_with_capacity(columns.len());
         column_intervals.resize(columns.len(), TrackIntervals::default());
-        Self { rows, columns, row_intervals, column_intervals }
+        Self {
+            rows,
+            columns,
+            row_intervals,
+            column_intervals,
+        }
     }
 
     /// The per-track interval lists for tracks in the specified axis. Each row track's intervals
@@ -216,30 +240,43 @@ impl CellOccupancyMatrix {
 
     /// Expands the grid (potentially in all 4 directions) in order to ensure that the specified
     /// spans (in OriginZero coordinates) fit within the tracked tracks
-    fn expand_to_fit_range(&mut self, row_span: Line<OriginZeroLine>, col_span: Line<OriginZeroLine>) {
+    fn expand_to_fit_range(
+        &mut self,
+        row_span: Line<OriginZeroLine>,
+        col_span: Line<OriginZeroLine>,
+    ) {
         // Calculate number of rows and columns missing to accommodate ranges (if any)
         let req_negative_rows = max(-(self.rows.negative_implicit as i16) - row_span.start.0, 0);
         let req_positive_rows = max(row_span.end.0 - self.rows.implicit_end_line().0, 0);
-        let req_negative_cols = max(-(self.columns.negative_implicit as i16) - col_span.start.0, 0);
+        let req_negative_cols = max(
+            -(self.columns.negative_implicit as i16) - col_span.start.0,
+            0,
+        );
         let req_positive_cols = max(col_span.end.0 - self.columns.implicit_end_line().0, 0);
 
         // Add empty tracks to the front and/or back of the per-track interval lists.
         // Interval contents are stored in OriginZero coordinates, so they do not need to shift.
         if req_negative_rows > 0 {
-            self.row_intervals
-                .splice(0..0, core::iter::repeat_with(TrackIntervals::default).take(req_negative_rows as usize));
+            self.row_intervals.splice(
+                0..0,
+                core::iter::repeat_with(TrackIntervals::default).take(req_negative_rows as usize),
+            );
         }
         if req_positive_rows > 0 {
             let new_len = self.row_intervals.len() + req_positive_rows as usize;
-            self.row_intervals.resize(new_len, TrackIntervals::default());
+            self.row_intervals
+                .resize(new_len, TrackIntervals::default());
         }
         if req_negative_cols > 0 {
-            self.column_intervals
-                .splice(0..0, core::iter::repeat_with(TrackIntervals::default).take(req_negative_cols as usize));
+            self.column_intervals.splice(
+                0..0,
+                core::iter::repeat_with(TrackIntervals::default).take(req_negative_cols as usize),
+            );
         }
         if req_positive_cols > 0 {
             let new_len = self.column_intervals.len() + req_positive_cols as usize;
-            self.column_intervals.resize(new_len, TrackIntervals::default());
+            self.column_intervals
+                .resize(new_len, TrackIntervals::default());
         }
 
         self.rows.negative_implicit += req_negative_rows as u16;
@@ -248,7 +285,8 @@ impl CellOccupancyMatrix {
         self.columns.positive_implicit += req_positive_cols as u16;
     }
 
-    /// Mark an area of the matrix as occupied, expanding the allocated space as necessary to accommodate the passed area.
+    /// Mark an area of the matrix as occupied, expanding the allocated space as necessary to
+    /// accommodate the passed area.
     pub fn mark_area_as(
         &mut self,
         primary_axis: AbsoluteAxis,
@@ -267,21 +305,28 @@ impl CellOccupancyMatrix {
             && primary_span.start < primary_span.end
             && secondary_span.start < secondary_span.end
         {
-            self.advance_auto_placement_cursor(primary_axis, secondary_span.start, primary_span.end);
+            self.advance_auto_placement_cursor(
+                primary_axis,
+                secondary_span.start,
+                primary_span.end,
+            );
         }
 
         let row_range = self.rows.oz_line_range_to_track_range(row_span);
         let col_range = self.columns.oz_line_range_to_track_range(column_span);
         for row_index in row_range {
-            self.row_intervals[row_index as usize].paint(column_span.start.0..column_span.end.0, value);
+            self.row_intervals[row_index as usize]
+                .paint(column_span.start.0..column_span.end.0, value);
         }
         for column_index in col_range {
-            self.column_intervals[column_index as usize].paint(row_span.start.0..row_span.end.0, value);
+            self.column_intervals[column_index as usize]
+                .paint(row_span.start.0..row_span.end.0, value);
         }
     }
 
-    /// Determines whether a grid area specified by the bounding grid lines in OriginZero coordinates
-    /// is entirely unnocupied. Returns true if all grid cells within the grid area are unnocupied, else false.
+    /// Determines whether a grid area specified by the bounding grid lines in OriginZero
+    /// coordinates is entirely unnocupied. Returns true if all grid cells within the grid area are
+    /// unnocupied, else false.
     #[cfg(test)]
     pub fn line_area_is_unoccupied(
         &self,
@@ -289,7 +334,8 @@ impl CellOccupancyMatrix {
         primary_span: Line<OriginZeroLine>,
         secondary_span: Line<OriginZeroLine>,
     ) -> bool {
-        self.line_area_collision_jump(primary_axis, primary_span, secondary_span).is_none()
+        self.line_area_collision_jump(primary_axis, primary_span, secondary_span)
+            .is_none()
     }
 
     /// Checks the specified area for occupied cells (`primary_span` and `secondary_span` are
@@ -317,7 +363,8 @@ impl CellOccupancyMatrix {
 
         let mut extent: Option<i16> = None;
         for secondary_index in secondary_start..secondary_end {
-            let Some(cell) = track_lists[secondary_index as usize].collision_extent(&primary_range) else {
+            let Some(cell) = track_lists[secondary_index as usize].collision_extent(&primary_range)
+            else {
                 continue;
             };
             extent = Some(match extent {
@@ -333,13 +380,19 @@ impl CellOccupancyMatrix {
     /// position past all non-empty tracks within the span, or `None` if all tracks within the
     /// span are entirely unoccupied. Used to place items which span every track in the other
     /// axis (such items can only fit in a stripe of entirely unoccupied tracks).
-    pub fn occupied_track_jump(&self, axis: AbsoluteAxis, span: Line<OriginZeroLine>) -> Option<OriginZeroLine> {
+    pub fn occupied_track_jump(
+        &self,
+        axis: AbsoluteAxis,
+        span: Line<OriginZeroLine>,
+    ) -> Option<OriginZeroLine> {
         let counts = self.track_counts(axis);
         let track_lists = self.track_lists(axis);
         let range = counts.oz_line_range_to_track_range(span);
         let start = max(range.start, 0);
         let end = min(range.end, track_lists.len() as i16);
-        let found = (start..end).rev().find(|&index| !track_lists[index as usize].is_empty());
+        let found = (start..end)
+            .rev()
+            .find(|&index| !track_lists[index as usize].is_empty());
         found.map(|track_index| {
             let line = counts.track_to_prev_oz_line(track_index as u16);
             line + 1
@@ -348,12 +401,16 @@ impl CellOccupancyMatrix {
 
     /// Determines whether the specified row contains any items
     pub fn row_is_occupied(&self, row_index: usize) -> bool {
-        self.track_lists(AbsoluteAxis::Vertical).get(row_index).is_some_and(|track| !track.is_empty())
+        self.track_lists(AbsoluteAxis::Vertical)
+            .get(row_index)
+            .is_some_and(|track| !track.is_empty())
     }
 
     /// Determines whether the specified column contains any items
     pub fn column_is_occupied(&self, column_index: usize) -> bool {
-        self.track_lists(AbsoluteAxis::Horizontal).get(column_index).is_some_and(|track| !track.is_empty())
+        self.track_lists(AbsoluteAxis::Horizontal)
+            .get(column_index)
+            .is_some_and(|track| !track.is_empty())
     }
 
     /// Returns the track counts of this CellOccunpancyMatrix in the relevant axis
@@ -365,7 +422,11 @@ impl CellOccupancyMatrix {
     }
 
     /// The sparse placement cursor for items starting in the given secondary-axis track.
-    pub fn auto_placement_cursor(&self, track_type: AbsoluteAxis, start_at: OriginZeroLine) -> Option<OriginZeroLine> {
+    pub fn auto_placement_cursor(
+        &self,
+        track_type: AbsoluteAxis,
+        start_at: OriginZeroLine,
+    ) -> Option<OriginZeroLine> {
         let track_counts = self.track_counts(track_type.other_axis());
         let track_computed_index = track_counts.oz_line_to_next_track(start_at);
         let track_lists = self.track_lists(track_type.other_axis());
@@ -384,7 +445,9 @@ impl CellOccupancyMatrix {
         secondary_start: OriginZeroLine,
         primary_end: OriginZeroLine,
     ) {
-        let track_index = self.track_counts(primary_axis.other_axis()).oz_line_to_next_track(secondary_start) as usize;
+        let track_index = self
+            .track_counts(primary_axis.other_axis())
+            .oz_line_to_next_track(secondary_start) as usize;
         let tracks = match primary_axis {
             AbsoluteAxis::Horizontal => &mut self.row_intervals,
             AbsoluteAxis::Vertical => &mut self.column_intervals,
@@ -403,8 +466,9 @@ mod tests {
     }
 
     mod track_intervals {
-        use super::*;
         use CellOccupancyState::{AutoPlaced, DefinitelyPlaced};
+
+        use super::*;
 
         #[test]
         fn paint_merges_touching_same_state_intervals() {
@@ -420,7 +484,10 @@ mod tests {
             let mut track = TrackIntervals::default();
             track.paint(0..2, AutoPlaced);
             track.paint(2..4, DefinitelyPlaced);
-            assert_eq!(track.intervals.as_slice(), &[interval(0..2, AutoPlaced), interval(2..4, DefinitelyPlaced)]);
+            assert_eq!(
+                track.intervals.as_slice(),
+                &[interval(0..2, AutoPlaced), interval(2..4, DefinitelyPlaced)]
+            );
         }
 
         #[test]
@@ -430,7 +497,11 @@ mod tests {
             track.paint(2..4, DefinitelyPlaced);
             assert_eq!(
                 track.intervals.as_slice(),
-                &[interval(0..2, AutoPlaced), interval(2..4, DefinitelyPlaced), interval(4..6, AutoPlaced)]
+                &[
+                    interval(0..2, AutoPlaced),
+                    interval(2..4, DefinitelyPlaced),
+                    interval(4..6, AutoPlaced)
+                ]
             );
 
             // Painting over everything replaces all intervals
@@ -447,7 +518,11 @@ mod tests {
             track.paint(1..7, DefinitelyPlaced);
             assert_eq!(
                 track.intervals.as_slice(),
-                &[interval(0..1, AutoPlaced), interval(1..7, DefinitelyPlaced), interval(7..8, AutoPlaced)]
+                &[
+                    interval(0..1, AutoPlaced),
+                    interval(1..7, DefinitelyPlaced),
+                    interval(7..8, AutoPlaced)
+                ]
             );
         }
 
@@ -489,24 +564,36 @@ mod tests {
     }
 
     mod cell_occupancy_matrix {
-        use super::*;
-        use crate::geometry::AbsoluteAxis::{Horizontal, Vertical};
         use CellOccupancyState::AutoPlaced;
 
+        use super::*;
+        use crate::geometry::AbsoluteAxis::{Horizontal, Vertical};
+
         fn line(start: i16, end: i16) -> Line<OriginZeroLine> {
-            Line { start: OriginZeroLine(start), end: OriginZeroLine(end) }
+            Line {
+                start: OriginZeroLine(start),
+                end: OriginZeroLine(end),
+            }
         }
 
         #[test]
         fn negative_expansion_preserves_occupancy() {
-            let mut matrix =
-                CellOccupancyMatrix::with_track_counts(TrackCounts::from_raw(0, 2, 0), TrackCounts::from_raw(0, 2, 0));
+            let mut matrix = CellOccupancyMatrix::with_track_counts(
+                TrackCounts::from_raw(0, 2, 0),
+                TrackCounts::from_raw(0, 2, 0),
+            );
             matrix.mark_area_as(Horizontal, line(0, 1), line(0, 1), AutoPlaced);
             // Expand by marking an area in negative tracks
             matrix.mark_area_as(Horizontal, line(-2, -1), line(-1, 0), AutoPlaced);
 
-            assert_eq!(*matrix.track_counts(Horizontal), TrackCounts::from_raw(2, 2, 0));
-            assert_eq!(*matrix.track_counts(Vertical), TrackCounts::from_raw(1, 2, 0));
+            assert_eq!(
+                *matrix.track_counts(Horizontal),
+                TrackCounts::from_raw(2, 2, 0)
+            );
+            assert_eq!(
+                *matrix.track_counts(Vertical),
+                TrackCounts::from_raw(1, 2, 0)
+            );
 
             // Original cell still occupied at the same OriginZero coordinates
             assert!(!matrix.line_area_is_unoccupied(Horizontal, line(0, 1), line(0, 1)));
@@ -531,7 +618,10 @@ mod tests {
                 );
                 matrix.mark_area_as(axis, line(1, 3), line(1, 4), AutoPlaced);
 
-                assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(1)), Some(OriginZeroLine(3)));
+                assert_eq!(
+                    matrix.auto_placement_cursor(axis, OriginZeroLine(1)),
+                    Some(OriginZeroLine(3))
+                );
                 assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(2)), None);
                 assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(3)), None);
 
@@ -548,17 +638,37 @@ mod tests {
                 );
                 matrix.mark_area_as(axis, line(2, 4), line(1, 2), AutoPlaced);
                 matrix.mark_area_as(axis, line(4, 8), line(0, 2), AutoPlaced);
-                matrix.mark_area_as(axis, line(8, 10), line(1, 2), CellOccupancyState::DefinitelyPlaced);
+                matrix.mark_area_as(
+                    axis,
+                    line(8, 10),
+                    line(1, 2),
+                    CellOccupancyState::DefinitelyPlaced,
+                );
                 matrix.mark_area_as(axis, line(-3, -1), line(-2, -1), AutoPlaced);
                 matrix.mark_area_as(axis, line(12, 14), line(7, 8), AutoPlaced);
                 matrix.mark_area_as(axis, line(0, 1), line(1, 2), AutoPlaced);
 
-                assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(1)), Some(OriginZeroLine(4)));
-                assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(0)), Some(OriginZeroLine(8)));
-                assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(-2)), Some(OriginZeroLine(-1)));
-                assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(7)), Some(OriginZeroLine(14)));
+                assert_eq!(
+                    matrix.auto_placement_cursor(axis, OriginZeroLine(1)),
+                    Some(OriginZeroLine(4))
+                );
+                assert_eq!(
+                    matrix.auto_placement_cursor(axis, OriginZeroLine(0)),
+                    Some(OriginZeroLine(8))
+                );
+                assert_eq!(
+                    matrix.auto_placement_cursor(axis, OriginZeroLine(-2)),
+                    Some(OriginZeroLine(-1))
+                );
+                assert_eq!(
+                    matrix.auto_placement_cursor(axis, OriginZeroLine(7)),
+                    Some(OriginZeroLine(14))
+                );
                 for track in [-3, -1, 2, 8] {
-                    assert_eq!(matrix.auto_placement_cursor(axis, OriginZeroLine(track)), None);
+                    assert_eq!(
+                        matrix.auto_placement_cursor(axis, OriginZeroLine(track)),
+                        None
+                    );
                 }
             }
         }
@@ -577,31 +687,50 @@ mod tests {
                 let track = &matrix.track_lists(axis.other_axis())[1];
                 assert_eq!(track.intervals.as_slice(), &[interval(0..128, AutoPlaced)]);
                 assert!(!track.intervals.spilled());
-                assert_eq!(matrix.line_area_collision_jump(axis, line(0, 1), line(1, 2)), Some(OriginZeroLine(128)));
+                assert_eq!(
+                    matrix.line_area_collision_jump(axis, line(0, 1), line(1, 2)),
+                    Some(OriginZeroLine(128))
+                );
             }
         }
 
         #[test]
         fn collision_jump_returns_next_search_position() {
-            let mut matrix =
-                CellOccupancyMatrix::with_track_counts(TrackCounts::from_raw(0, 4, 0), TrackCounts::from_raw(0, 4, 0));
+            let mut matrix = CellOccupancyMatrix::with_track_counts(
+                TrackCounts::from_raw(0, 4, 0),
+                TrackCounts::from_raw(0, 4, 0),
+            );
             matrix.mark_area_as(Horizontal, line(1, 3), line(0, 1), AutoPlaced);
 
             // Jump past the end of the last colliding interval
-            assert_eq!(matrix.line_area_collision_jump(Horizontal, line(0, 2), line(0, 1)), Some(OriginZeroLine(3)));
-            assert_eq!(matrix.line_area_collision_jump(Horizontal, line(0, 4), line(0, 1)), Some(OriginZeroLine(3)));
+            assert_eq!(
+                matrix.line_area_collision_jump(Horizontal, line(0, 2), line(0, 1)),
+                Some(OriginZeroLine(3))
+            );
+            assert_eq!(
+                matrix.line_area_collision_jump(Horizontal, line(0, 4), line(0, 1)),
+                Some(OriginZeroLine(3))
+            );
             // No collision in a different row
-            assert_eq!(matrix.line_area_collision_jump(Horizontal, line(0, 4), line(1, 2)), None);
+            assert_eq!(
+                matrix.line_area_collision_jump(Horizontal, line(0, 4), line(1, 2)),
+                None
+            );
         }
 
         #[test]
         fn occupied_track_jump_skips_non_empty_tracks() {
-            let mut matrix =
-                CellOccupancyMatrix::with_track_counts(TrackCounts::from_raw(0, 4, 0), TrackCounts::from_raw(0, 4, 0));
+            let mut matrix = CellOccupancyMatrix::with_track_counts(
+                TrackCounts::from_raw(0, 4, 0),
+                TrackCounts::from_raw(0, 4, 0),
+            );
             matrix.mark_area_as(Horizontal, line(0, 1), line(1, 2), AutoPlaced);
 
             // Vertical (row) tracks: row 1 is occupied
-            assert_eq!(matrix.occupied_track_jump(Vertical, line(0, 4)), Some(OriginZeroLine(2)));
+            assert_eq!(
+                matrix.occupied_track_jump(Vertical, line(0, 4)),
+                Some(OriginZeroLine(2))
+            );
             assert_eq!(matrix.occupied_track_jump(Vertical, line(2, 4)), None);
         }
     }

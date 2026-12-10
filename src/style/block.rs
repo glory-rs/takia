@@ -71,7 +71,8 @@ pub trait BlockItemStyle: CoreStyle {
     }
 }
 
-/// Used by block layout to implement the legacy behaviour of `<center>` and `<div align="left | right | center">`
+/// Used by block layout to implement the legacy behaviour of `<center>` and `<div align="left |
+/// right | center">`
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum TextAlign {

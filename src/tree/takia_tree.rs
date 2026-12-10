@@ -1,39 +1,38 @@
-//! Contains [TakiaTree](crate::tree::TakiaTree): the default implementation of [LayoutTree](crate::tree::LayoutTree), and the error type for Takia.
+//! Contains [TakiaTree](crate::tree::TakiaTree): the default implementation of
+//! [LayoutTree](crate::tree::LayoutTree), and the error type for Takia.
 #[cfg(not(feature = "std"))]
 use slotmap::SecondaryMap;
 #[cfg(feature = "std")]
 /// Node contexts, hashed with FxHash.
-type SecondaryMap<K, V> = slotmap::SparseSecondaryMap<K, V, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>;
+type SecondaryMap<K, V> =
+    slotmap::SparseSecondaryMap<K, V, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>;
 use slotmap::{DefaultKey, SlotMap};
 
+use crate::CacheTree;
 #[cfg(feature = "block_layout")]
 use crate::block::BlockContext;
+#[cfg(feature = "grid")]
+use crate::compute::grid::DetailedGridInfo;
+use crate::compute::{
+    compute_cached_layout, compute_hidden_layout, compute_leaf_layout, compute_oof_layout,
+    compute_root_layout, round_layout,
+};
 use crate::geometry::Size;
 use crate::style::{AvailableSpace, Display, Style};
 use crate::sys::DefaultCheapStr;
+use crate::tree::layout::DetailedLayoutInfo;
 use crate::tree::{
-    Cache, ClearState, Layout, LayoutContainingBlock, LayoutInput, LayoutOutput, LayoutPartialTree, NodeId, PrintTree,
-    RoundTree, RunMode, TraversePartialTree, TraverseTree,
+    Cache, ClearState, Layout, LayoutContainingBlock, LayoutInput, LayoutOutput, LayoutPartialTree,
+    NodeId, PrintTree, RoundTree, RunMode, TraversePartialTree, TraverseTree,
 };
 use crate::util::debug::{debug_log, debug_log_node};
-use crate::util::sys::{new_const_children_vec, new_vec_with_capacity, Box, ChildrenVec, Vec};
-
-use crate::compute::{
-    compute_cached_layout, compute_hidden_layout, compute_leaf_layout, compute_oof_layout, compute_root_layout,
-    round_layout,
-};
-use crate::CacheTree;
-
+use crate::util::sys::{Box, ChildrenVec, Vec, new_const_children_vec, new_vec_with_capacity};
 #[cfg(feature = "block_layout")]
-use crate::{compute::compute_block_layout, LayoutBlockContainer};
+use crate::{LayoutBlockContainer, compute::compute_block_layout};
 #[cfg(feature = "flexbox")]
-use crate::{compute::compute_flexbox_layout, LayoutFlexboxContainer};
+use crate::{LayoutFlexboxContainer, compute::compute_flexbox_layout};
 #[cfg(feature = "grid")]
-use crate::{compute::compute_grid_layout, LayoutGridContainer};
-
-#[cfg(feature = "grid")]
-use crate::compute::grid::DetailedGridInfo;
-use crate::tree::layout::DetailedLayoutInfo;
+use crate::{LayoutGridContainer, compute::compute_grid_layout};
 
 /// The error Takia generates on invalid operations
 pub type TakiaResult<T> = Result<T, TakiaError>;
@@ -61,14 +60,25 @@ pub enum TakiaError {
 impl core::fmt::Display for TakiaError {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         match self {
-            TakiaError::ChildIndexOutOfBounds { parent, child_index, child_count } => {
-                write!(f, "Index (is {child_index}) should be < child_count ({child_count}) for parent node {parent:?}")
+            TakiaError::ChildIndexOutOfBounds {
+                parent,
+                child_index,
+                child_count,
+            } => {
+                write!(
+                    f,
+                    "Index (is {child_index}) should be < child_count ({child_count}) for parent node {parent:?}"
+                )
             }
             TakiaError::InvalidParentNode(parent) => {
                 write!(f, "Parent Node {parent:?} is not in the TakiaTree instance")
             }
-            TakiaError::InvalidChildNode(child) => write!(f, "Child Node {child:?} is not in the TakiaTree instance"),
-            TakiaError::InvalidInputNode(node) => write!(f, "Supplied Node {node:?} is not in the TakiaTree instance"),
+            TakiaError::InvalidChildNode(child) => {
+                write!(f, "Child Node {child:?} is not in the TakiaTree instance")
+            }
+            TakiaError::InvalidInputNode(node) => {
+                write!(f, "Supplied Node {node:?} is not in the TakiaTree instance")
+            }
         }
     }
 }
@@ -97,12 +107,13 @@ struct NodeData {
     /// The layout strategy used by this node
     pub(crate) style: Style,
 
-    /// The always unrounded results of the layout computation. We must store this separately from the rounded
-    /// layout to avoid errors from rounding already-rounded values. See <https://github.com/DioxusLabs/takia/issues/501>.
+    /// The always unrounded results of the layout computation. We must store this separately from
+    /// the rounded layout to avoid errors from rounding already-rounded values. See <https://github.com/DioxusLabs/takia/issues/501>.
     pub(crate) unrounded_layout: Layout,
 
     /// The final results of the layout computation.
-    /// These may be rounded or unrounded depending on what the `use_rounding` config setting is set to.
+    /// These may be rounded or unrounded depending on what the `use_rounding` config setting is
+    /// set to.
     pub(crate) final_layout: Layout,
 
     /// Whether the node has context data associated with it or not
@@ -146,7 +157,8 @@ impl NodeData {
 
 /// An entire tree of UI nodes. The entry point to Takia's high-level API.
 ///
-/// Allows you to build a tree of UI nodes, run Takia's layout algorithms over that tree, and then access the resultant layout.
+/// Allows you to build a tree of UI nodes, run Takia's layout algorithms over that tree, and then
+/// access the resultant layout.
 #[derive(Debug, Clone)]
 pub struct TakiaTree<NodeContext = ()> {
     /// The [`NodeData`] for each node stored in this tree
@@ -291,8 +303,9 @@ where
         inputs: LayoutInput,
         #[cfg(feature = "block_layout")] block_ctx: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
-        // If RunMode is PerformHiddenLayout then this indicates that an ancestor node is `Display::None`
-        // and thus that we should lay out this node using hidden layout regardless of it's own display style.
+        // If RunMode is PerformHiddenLayout then this indicates that an ancestor node is
+        // `Display::None` and thus that we should lay out this node using hidden layout regardless
+        // of it's own display style.
         if inputs.run_mode == RunMode::PerformHiddenLayout {
             debug_log!("HIDDEN");
             // `round_layout` reaches out-of-flow boxes only through their containing block's
@@ -302,11 +315,13 @@ where
             return compute_hidden_layout(self, node_id);
         }
 
-        // We run the following wrapped in "compute_cached_layout", which will check the cache for an entry matching the node and inputs and:
+        // We run the following wrapped in "compute_cached_layout", which will check the cache for
+        // an entry matching the node and inputs and:
         //   - Return that entry if exists
         //   - Else call the passed closure (below) to compute the result
         //
-        // If there was no cache match and a new result needs to be computed then that result will be added to the cache
+        // If there was no cache match and a new result needs to be computed then that result will
+        // be added to the cache
         compute_cached_layout(self, node_id, inputs, |tree, node_id, inputs| {
             let display_mode = tree.takia.nodes[node_id.into()].style.display;
             let has_children = tree.child_count(node_id) > 0;
@@ -314,7 +329,8 @@ where
             debug_log!(display_mode);
             debug_log_node!(inputs);
 
-            // Dispatch to a layout algorithm based on the node's display style and whether the node has children or not.
+            // Dispatch to a layout algorithm based on the node's display style and whether the node
+            // has children or not.
             let mut output = match (display_mode, has_children) {
                 (Display::None, _) => compute_hidden_layout(tree, node_id),
                 #[cfg(feature = "block_layout")]
@@ -329,7 +345,9 @@ where
                     let node_key = node_id.into();
                     let style = &tree.takia.nodes[node_key].style;
                     let has_context = tree.takia.nodes[node_key].has_context;
-                    let node_context = has_context.then(|| tree.takia.node_context_data.get_mut(node_key)).flatten();
+                    let node_context = has_context
+                        .then(|| tree.takia.node_context_data.get_mut(node_key))
+                        .flatten();
                     (tree.measure_function)(inputs, node_id, node_context, style)
                 }
             };
@@ -349,7 +367,8 @@ where
 }
 
 // TraversePartialTree impl for TakiaView
-impl<NodeContext, MeasureFunction> TraversePartialTree for TakiaView<'_, NodeContext, MeasureFunction>
+impl<NodeContext, MeasureFunction> TraversePartialTree
+    for TakiaView<'_, NodeContext, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
 {
@@ -418,7 +437,8 @@ where
     }
 }
 
-impl<NodeContext, MeasureFunction> LayoutContainingBlock for TakiaView<'_, NodeContext, MeasureFunction>
+impl<NodeContext, MeasureFunction> LayoutContainingBlock
+    for TakiaView<'_, NodeContext, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
 {
@@ -439,7 +459,9 @@ where
 
     #[inline(always)]
     fn add_hoisted_children(&mut self, node_id: NodeId, hoisted: &[NodeId]) {
-        self.takia.nodes[node_id.into()].hoisted_children.extend_from_slice(hoisted);
+        self.takia.nodes[node_id.into()]
+            .hoisted_children
+            .extend_from_slice(hoisted);
     }
 
     #[inline(always)]
@@ -457,7 +479,9 @@ where
     }
 
     fn cache_store(&mut self, node_id: NodeId, input: &LayoutInput, layout_output: LayoutOutput) {
-        self.takia.nodes[node_id.into()].cache.store(input, layout_output)
+        self.takia.nodes[node_id.into()]
+            .cache
+            .store(input, layout_output)
     }
 
     fn cache_clear(&mut self, node_id: NodeId) {
@@ -466,7 +490,8 @@ where
 }
 
 #[cfg(feature = "block_layout")]
-impl<NodeContext, MeasureFunction> LayoutBlockContainer for TakiaView<'_, NodeContext, MeasureFunction>
+impl<NodeContext, MeasureFunction> LayoutBlockContainer
+    for TakiaView<'_, NodeContext, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
 {
@@ -501,7 +526,8 @@ where
 }
 
 #[cfg(feature = "flexbox")]
-impl<NodeContext, MeasureFunction> LayoutFlexboxContainer for TakiaView<'_, NodeContext, MeasureFunction>
+impl<NodeContext, MeasureFunction> LayoutFlexboxContainer
+    for TakiaView<'_, NodeContext, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
 {
@@ -526,7 +552,8 @@ where
 }
 
 #[cfg(feature = "grid")]
-impl<NodeContext, MeasureFunction> LayoutGridContainer for TakiaView<'_, NodeContext, MeasureFunction>
+impl<NodeContext, MeasureFunction> LayoutGridContainer
+    for TakiaView<'_, NodeContext, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
 {
@@ -551,7 +578,8 @@ where
 
     #[inline(always)]
     fn set_detailed_grid_info(&mut self, node_id: NodeId, detailed_grid_info: DetailedGridInfo) {
-        self.takia.nodes[node_id.into()].detailed_layout_info = DetailedLayoutInfo::Grid(Box::new(detailed_grid_info));
+        self.takia.nodes[node_id.into()].detailed_layout_info =
+            DetailedLayoutInfo::Grid(Box::new(detailed_grid_info));
     }
 }
 
@@ -624,7 +652,8 @@ impl<NodeContext> TakiaTree<NodeContext> {
         self.config.use_rounding = false;
     }
 
-    /// Creates and adds a new unattached leaf node to the tree, and returns the node of the new node
+    /// Creates and adds a new unattached leaf node to the tree, and returns the node of the new
+    /// node
     pub fn new_leaf(&mut self, layout: Style) -> TakiaResult<NodeId> {
         let id = self.nodes.insert(NodeData::new(layout));
         let _ = self.children.insert(new_vec_with_capacity(0));
@@ -633,10 +662,15 @@ impl<NodeContext> TakiaTree<NodeContext> {
         Ok(id.into())
     }
 
-    /// Creates and adds a new unattached leaf node to the tree, and returns the [`NodeId`] of the new node
+    /// Creates and adds a new unattached leaf node to the tree, and returns the [`NodeId`] of the
+    /// new node
     ///
     /// Creates and adds a new leaf node with a supplied context
-    pub fn new_leaf_with_context(&mut self, layout: Style, context: NodeContext) -> TakiaResult<NodeId> {
+    pub fn new_leaf_with_context(
+        &mut self,
+        layout: Style,
+        context: NodeContext,
+    ) -> TakiaResult<NodeId> {
         let mut data = NodeData::new(layout);
         data.has_context = true;
 
@@ -657,7 +691,9 @@ impl<NodeContext> TakiaTree<NodeContext> {
             self.parents[(*child).into()] = Some(id);
         }
 
-        let _ = self.children.insert(children.iter().copied().collect::<_>());
+        let _ = self
+            .children
+            .insert(children.iter().copied().collect::<_>());
         let _ = self.parents.insert(None);
 
         Ok(id)
@@ -703,7 +739,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// Sets the context data associated with the node
     #[inline]
-    pub fn set_node_context(&mut self, node: NodeId, measure: Option<NodeContext>) -> TakiaResult<()> {
+    pub fn set_node_context(
+        &mut self,
+        node: NodeId,
+        measure: Option<NodeContext>,
+    ) -> TakiaResult<()> {
         let key = node.into();
         if let Some(measure) = measure {
             self.nodes[key].has_context = true;
@@ -730,12 +770,14 @@ impl<NodeContext> TakiaTree<NodeContext> {
         self.node_context_data.get_mut(node.into())
     }
 
-    /// Gets mutable references to the the context data associated with the nodes. All keys must be valid and disjoint, otherwise None is returned.
+    /// Gets mutable references to the the context data associated with the nodes. All keys must be
+    /// valid and disjoint, otherwise None is returned.
     pub fn get_disjoint_node_context_mut<const N: usize>(
         &mut self,
         keys: [NodeId; N],
     ) -> Option<[&mut NodeContext; N]> {
-        self.node_context_data.get_disjoint_mut(keys.map(|k| k.into()))
+        self.node_context_data
+            .get_disjoint_mut(keys.map(|k| k.into()))
     }
 
     /// Adds a `child` node under the supplied `parent`
@@ -749,13 +791,23 @@ impl<NodeContext> TakiaTree<NodeContext> {
         Ok(())
     }
 
-    /// Inserts a `child` node at the given `child_index` under the supplied `parent`, shifting all children after it to the right.
-    pub fn insert_child_at_index(&mut self, parent: NodeId, child_index: usize, child: NodeId) -> TakiaResult<()> {
+    /// Inserts a `child` node at the given `child_index` under the supplied `parent`, shifting all
+    /// children after it to the right.
+    pub fn insert_child_at_index(
+        &mut self,
+        parent: NodeId,
+        child_index: usize,
+        child: NodeId,
+    ) -> TakiaResult<()> {
         let parent_key = parent.into();
 
         let child_count = self.children[parent_key].len();
         if child_index > child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds { parent, child_index, child_count });
+            return Err(TakiaError::ChildIndexOutOfBounds {
+                parent,
+                child_index,
+                child_count,
+            });
         }
 
         self.parents[child.into()] = Some(parent);
@@ -785,7 +837,9 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
         let parent_children = &mut self.children[parent_key];
         parent_children.clear();
-        children.iter().for_each(|child| parent_children.push(*child));
+        children
+            .iter()
+            .for_each(|child| parent_children.push(*child));
 
         self.mark_dirty(parent)?;
 
@@ -794,20 +848,33 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// Removes the `child` of the parent `node`
     ///
-    /// The child is not removed from the tree entirely, it is simply no longer attached to its previous parent.
+    /// The child is not removed from the tree entirely, it is simply no longer attached to its
+    /// previous parent.
     pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> TakiaResult<NodeId> {
-        let index = self.children[parent.into()].iter().position(|n| *n == child).unwrap();
+        let index = self.children[parent.into()]
+            .iter()
+            .position(|n| *n == child)
+            .unwrap();
         self.remove_child_at_index(parent, index)
     }
 
     /// Removes the child at the given `index` from the `parent`
     ///
-    /// The child is not removed from the tree entirely, it is simply no longer attached to its previous parent.
-    pub fn remove_child_at_index(&mut self, parent: NodeId, child_index: usize) -> TakiaResult<NodeId> {
+    /// The child is not removed from the tree entirely, it is simply no longer attached to its
+    /// previous parent.
+    pub fn remove_child_at_index(
+        &mut self,
+        parent: NodeId,
+        child_index: usize,
+    ) -> TakiaResult<NodeId> {
         let parent_key = parent.into();
         let child_count = self.children[parent_key].len();
         if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds { parent, child_index, child_count });
+            return Err(TakiaError::ChildIndexOutOfBounds {
+                parent,
+                child_index,
+                child_count,
+            });
         }
 
         let child = self.children[parent_key].remove(child_index);
@@ -820,7 +887,8 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// Removes children at the given range from the `parent`
     ///
-    /// Children are not removed from the tree entirely, they are simply no longer attached to their previous parent.
+    /// Children are not removed from the tree entirely, they are simply no longer attached to their
+    /// previous parent.
     ///
     /// Function will panic if given range is invalid. See [`core::slice::range`]
     pub fn remove_children_range<R>(&mut self, parent: NodeId, range: R) -> TakiaResult<()>
@@ -836,9 +904,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
         Ok(())
     }
 
-    /// Replaces the child at the given `child_index` from the `parent` node with the new `child` node
+    /// Replaces the child at the given `child_index` from the `parent` node with the new `child`
+    /// node
     ///
-    /// The child is not removed from the tree entirely, it is simply no longer attached to its previous parent.
+    /// The child is not removed from the tree entirely, it is simply no longer attached to its
+    /// previous parent.
     pub fn replace_child_at_index(
         &mut self,
         parent: NodeId,
@@ -849,7 +919,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
         let child_count = self.children[parent_key].len();
         if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds { parent, child_index, child_count });
+            return Err(TakiaError::ChildIndexOutOfBounds {
+                parent,
+                child_index,
+                child_count,
+            });
         }
 
         self.parents[new_child.into()] = Some(parent);
@@ -867,7 +941,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
         let parent_key = parent.into();
         let child_count = self.children[parent_key].len();
         if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds { parent, child_index, child_count });
+            return Err(TakiaError::ChildIndexOutOfBounds {
+                parent,
+                child_index,
+                child_count,
+            });
         }
 
         Ok(self.children[parent_key][child_index])
@@ -979,10 +1057,14 @@ impl<NodeContext> TakiaTree<NodeContext> {
         measure_function: MeasureFunction,
     ) -> Result<(), TakiaError>
     where
-        MeasureFunction: FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
+        MeasureFunction:
+            FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
     {
         let use_rounding = self.config.use_rounding;
-        let mut takia_view = TakiaView { takia: self, measure_function };
+        let mut takia_view = TakiaView {
+            takia: self,
+            measure_function,
+        };
         compute_root_layout(&mut takia_view, node_id, available_space);
         if use_rounding {
             round_layout(&mut takia_view, node_id);
@@ -991,7 +1073,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
     }
 
     /// Updates the stored layout of the provided `node` and its children
-    pub fn compute_layout(&mut self, node: NodeId, available_space: Size<AvailableSpace>) -> Result<(), TakiaError> {
+    pub fn compute_layout(
+        &mut self,
+        node: NodeId,
+        available_space: Size<AvailableSpace>,
+    ) -> Result<(), TakiaError> {
         self.compute_layout_with_measure(node, available_space, |inputs, _, _, style| {
             compute_leaf_layout(inputs, style, |_, _| 0.0, |_, _| Size::ZERO)
         })
@@ -1008,7 +1094,9 @@ impl<NodeContext> TakiaTree<NodeContext> {
     pub(crate) fn as_layout_tree(&mut self) -> impl LayoutPartialTree + CacheTree + '_ {
         TakiaView {
             takia: self,
-            measure_function: |inputs, _, _, style| compute_leaf_layout(inputs, style, |_, _| 0.0, |_, _| Size::ZERO),
+            measure_function: |inputs, _, _, style| {
+                compute_leaf_layout(inputs, style, |_, _| 0.0, |_, _| Size::ZERO)
+            },
         }
     }
 }
@@ -1087,7 +1175,9 @@ mod tests {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         // node should have two children
         assert_eq!(takia.child_count(node), 2);
@@ -1146,7 +1236,13 @@ mod tests {
 
         // The root's height comes entirely from its child's 1px bottom border
         let child = takia
-            .new_leaf(Style { border: Rect { bottom: length(1f32), ..Rect::zero() }, ..Default::default() })
+            .new_leaf(Style {
+                border: Rect {
+                    bottom: length(1f32),
+                    ..Rect::zero()
+                },
+                ..Default::default()
+            })
             .unwrap();
         let root = takia.new_with_children(Style::default(), &[child]).unwrap();
 
@@ -1164,12 +1260,32 @@ mod tests {
     #[test]
     fn set_measure() {
         let mut takia: TakiaTree<Size<f32>> = TakiaTree::new();
-        let node = takia.new_leaf_with_context(Style::default(), Size { width: 200.0, height: 200.0 }).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function).unwrap();
+        let node = takia
+            .new_leaf_with_context(
+                Style::default(),
+                Size {
+                    width: 200.0,
+                    height: 200.0,
+                },
+            )
+            .unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function)
+            .unwrap();
         assert_eq!(takia.layout(node).unwrap().size.width, 200.0);
 
-        takia.set_node_context(node, Some(Size { width: 100.0, height: 100.0 })).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function).unwrap();
+        takia
+            .set_node_context(
+                node,
+                Some(Size {
+                    width: 100.0,
+                    height: 100.0,
+                }),
+            )
+            .unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function)
+            .unwrap();
         assert_eq!(takia.layout(node).unwrap().size.width, 100.0);
     }
 
@@ -1177,11 +1293,23 @@ mod tests {
     fn set_measure_of_previously_unmeasured_node() {
         let mut takia: TakiaTree<Size<f32>> = TakiaTree::new();
         let node = takia.new_leaf(Style::default()).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function)
+            .unwrap();
         assert_eq!(takia.layout(node).unwrap().size.width, 0.0);
 
-        takia.set_node_context(node, Some(Size { width: 100.0, height: 100.0 })).unwrap();
-        takia.compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function).unwrap();
+        takia
+            .set_node_context(
+                node,
+                Some(Size {
+                    width: 100.0,
+                    height: 100.0,
+                }),
+            )
+            .unwrap();
+        takia
+            .compute_layout_with_measure(node, Size::MAX_CONTENT, size_measure_function)
+            .unwrap();
         assert_eq!(takia.layout(node).unwrap().size.width, 100.0);
     }
 
@@ -1234,7 +1362,9 @@ mod tests {
 
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         assert_eq!(takia.child_count(node), 2);
         assert_eq!(takia.children(node).unwrap()[0], child0);
@@ -1255,7 +1385,9 @@ mod tests {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         assert_eq!(takia.child_count(node), 2);
 
@@ -1272,7 +1404,9 @@ mod tests {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         assert_eq!(takia.child_count(node), 2);
 
@@ -1291,7 +1425,9 @@ mod tests {
         let child1 = takia.new_leaf(Style::default()).unwrap();
         let child2 = takia.new_leaf(Style::default()).unwrap();
         let child3 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1, child2, child3]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1, child2, child3])
+            .unwrap();
 
         assert_eq!(takia.child_count(node), 4);
 
@@ -1329,7 +1465,9 @@ mod tests {
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
 
-        let node = takia.new_with_children(Style::default(), &[child0]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0])
+            .unwrap();
         assert_eq!(takia.child_count(node), 1);
         assert_eq!(takia.children(node).unwrap()[0], child0);
 
@@ -1343,18 +1481,34 @@ mod tests {
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
         let child2 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1, child2]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1, child2])
+            .unwrap();
 
-        assert!(if let Ok(result) = takia.child_at_index(node, 0) { result == child0 } else { false });
-        assert!(if let Ok(result) = takia.child_at_index(node, 1) { result == child1 } else { false });
-        assert!(if let Ok(result) = takia.child_at_index(node, 2) { result == child2 } else { false });
+        assert!(if let Ok(result) = takia.child_at_index(node, 0) {
+            result == child0
+        } else {
+            false
+        });
+        assert!(if let Ok(result) = takia.child_at_index(node, 1) {
+            result == child1
+        } else {
+            false
+        });
+        assert!(if let Ok(result) = takia.child_at_index(node, 2) {
+            result == child2
+        } else {
+            false
+        });
     }
     #[test]
     fn test_child_count() {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         assert!(takia.child_count(node) == 2);
         assert!(takia.child_count(child0) == 0);
@@ -1367,7 +1521,9 @@ mod tests {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         let mut children = sys::Vec::new();
         children.push(child0);
@@ -1385,14 +1541,26 @@ mod tests {
         let node = takia.new_leaf(Style::default()).unwrap();
         assert_eq!(takia.style(node).unwrap().display, Display::Flex);
 
-        takia.set_style(node, Style { display: Display::None, ..Style::default() }).unwrap();
+        takia
+            .set_style(
+                node,
+                Style {
+                    display: Display::None,
+                    ..Style::default()
+                },
+            )
+            .unwrap();
         assert_eq!(takia.style(node).unwrap().display, Display::None);
     }
     #[test]
     fn test_style() {
         let mut takia: TakiaTree<()> = TakiaTree::new();
 
-        let style = Style { display: Display::None, flex_direction: FlexDirection::RowReverse, ..Default::default() };
+        let style = Style {
+            display: Display::None,
+            flex_direction: FlexDirection::RowReverse,
+            ..Default::default()
+        };
 
         let node = takia.new_leaf(style.clone()).unwrap();
 
@@ -1415,7 +1583,9 @@ mod tests {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let child0 = takia.new_leaf(Style::default()).unwrap();
         let child1 = takia.new_leaf(Style::default()).unwrap();
-        let node = takia.new_with_children(Style::default(), &[child0, child1]).unwrap();
+        let node = takia
+            .new_with_children(Style::default(), &[child0, child1])
+            .unwrap();
 
         takia.compute_layout(node, Size::MAX_CONTENT).unwrap();
 
@@ -1439,14 +1609,20 @@ mod tests {
     fn compute_layout_should_produce_valid_result() {
         let mut takia: TakiaTree<()> = TakiaTree::new();
         let node_result = takia.new_leaf(Style {
-            size: Size { width: Dimension::from_length(10f32), height: Dimension::from_length(10f32) },
+            size: Size {
+                width: Dimension::from_length(10f32),
+                height: Dimension::from_length(10f32),
+            },
             ..Default::default()
         });
         assert!(node_result.is_ok());
         let node = node_result.unwrap();
         let layout_result = takia.compute_layout(
             node,
-            Size { width: AvailableSpace::Definite(100.), height: AvailableSpace::Definite(100.) },
+            Size {
+                width: AvailableSpace::Definite(100.),
+                height: AvailableSpace::Definite(100.),
+            },
         );
         assert!(layout_result.is_ok());
     }
@@ -1459,7 +1635,10 @@ mod tests {
 
         let node = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_percent(1f32), height: Dimension::from_percent(1f32) },
+                size: Size {
+                    width: Dimension::from_percent(1f32),
+                    height: Dimension::from_percent(1f32),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -1467,7 +1646,10 @@ mod tests {
         let root = takia
             .new_with_children(
                 Style {
-                    size: Size { width: Dimension::from_length(100f32), height: Dimension::from_length(100f32) },
+                    size: Size {
+                        width: Dimension::from_length(100f32),
+                        height: Dimension::from_length(100f32),
+                    },
                     padding: Rect {
                         left: length(10f32),
                         right: length(20f32),
@@ -1521,7 +1703,9 @@ mod tests {
     fn remove_drops_the_nodes_context() {
         static DROPS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
         let mut takia: TakiaTree<DropCounted> = TakiaTree::new();
-        let node = takia.new_leaf_with_context(Style::DEFAULT, DropCounted(&DROPS)).unwrap();
+        let node = takia
+            .new_leaf_with_context(Style::DEFAULT, DropCounted(&DROPS))
+            .unwrap();
 
         takia.remove(node).unwrap();
 
@@ -1537,7 +1721,9 @@ mod tests {
         static DROPS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
         let mut takia: TakiaTree<DropCounted> = TakiaTree::new();
         for _ in 0..8 {
-            takia.new_leaf_with_context(Style::DEFAULT, DropCounted(&DROPS)).unwrap();
+            takia
+                .new_leaf_with_context(Style::DEFAULT, DropCounted(&DROPS))
+                .unwrap();
         }
 
         takia.clear();

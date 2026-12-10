@@ -12,8 +12,7 @@ use std::time::{Duration, Instant};
 use log::*;
 
 /// The endpoint listing the latest Chrome for Testing build of each release channel
-const VERSIONS_URL: &str =
-    "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json";
+const VERSIONS_URL: &str = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json";
 
 /// The release channel that we download builds from
 const CHANNEL: &str = "Stable";
@@ -26,7 +25,11 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// No timeout is applied to reading the response body, as the browser archives are large enough
 /// that any limit which is safe on a slow connection would be too long to be useful.
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_connect(Some(TIMEOUT)).timeout_recv_response(Some(TIMEOUT)).build().into()
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(TIMEOUT))
+        .timeout_recv_response(Some(TIMEOUT))
+        .build()
+        .into()
 }
 
 /// Paths to the binaries of a downloaded Chrome for Testing build
@@ -80,16 +83,26 @@ pub fn download(install_dir: &Path) -> io::Result<ChromeForTesting> {
     // download that is interrupted part way through is not mistaken for a complete one.
     let marker_path = version_dir.join(".complete");
     if marker_path.exists() {
-        info!("chrome-for-testing {} ({platform}) is already downloaded", paths.version);
+        info!(
+            "chrome-for-testing {} ({platform}) is already downloaded",
+            paths.version
+        );
         return Ok(paths);
     }
 
-    info!("downloading chrome-for-testing {} ({platform}) to {}", paths.version, version_dir.display());
+    info!(
+        "downloading chrome-for-testing {} ({platform}) to {}",
+        paths.version,
+        version_dir.display()
+    );
     let _ = fs::remove_dir_all(&version_dir);
     fs::create_dir_all(&version_dir)?;
     for binary in ["chrome", "chromedriver"] {
-        let url = download_url(&channel["downloads"][binary], platform)
-            .ok_or_else(|| invalid_data(format!("no {binary} download listed for platform {platform}")))?;
+        let url = download_url(&channel["downloads"][binary], platform).ok_or_else(|| {
+            invalid_data(format!(
+                "no {binary} download listed for platform {platform}"
+            ))
+        })?;
         download_and_unzip(url, &version_dir)?;
     }
     File::create(&marker_path)?;
@@ -105,7 +118,11 @@ fn platform() -> io::Result<&'static str> {
         ("macos", "x86_64") => "mac-x64",
         ("windows", "x86_64") => "win64",
         ("windows", "x86") => "win32",
-        (os, arch) => return Err(invalid_data(format!("chrome-for-testing does not provide builds for {os} {arch}"))),
+        (os, arch) => {
+            return Err(invalid_data(format!(
+                "chrome-for-testing does not provide builds for {os} {arch}"
+            )));
+        }
     })
 }
 
@@ -123,13 +140,20 @@ fn chrome_binary_subpath(platform: &str) -> PathBuf {
 
 /// The path of the ChromeDriver binary relative to the root of the extracted archives
 fn chromedriver_binary_subpath(platform: &str) -> PathBuf {
-    let file = if platform.starts_with("win") { "chromedriver.exe" } else { "chromedriver" };
+    let file = if platform.starts_with("win") {
+        "chromedriver.exe"
+    } else {
+        "chromedriver"
+    };
     PathBuf::from(format!("chromedriver-{platform}")).join(file)
 }
 
 /// Find the download URL for `platform` in a chrome-for-testing list of downloads
 fn download_url(downloads: &serde_json::Value, platform: &str) -> Option<String> {
-    downloads.as_array()?.iter().find(|download| download["platform"].as_str() == Some(platform))?["url"]
+    downloads
+        .as_array()?
+        .iter()
+        .find(|download| download["platform"].as_str() == Some(platform))?["url"]
         .as_str()
         .map(str::to_string)
 }
@@ -201,7 +225,10 @@ fn copy_with_progress(
                     copied as f64 / MIB,
                     total as f64 / MIB
                 )),
-                None => progress(&format!("downloading {name} ({:.0}MiB)", copied as f64 / MIB)),
+                None => progress(&format!(
+                    "downloading {name} ({:.0}MiB)",
+                    copied as f64 / MIB
+                )),
             }
         }
     }

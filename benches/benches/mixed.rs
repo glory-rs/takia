@@ -1,20 +1,27 @@
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
-use parley::{style::StyleProperty, FontContext, LayoutContext};
+use std::iter;
+
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
+use parley::style::StyleProperty;
+use parley::{FontContext, LayoutContext};
 use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;
-use std::iter;
 use takia::prelude::*;
 use takia::style::Style;
-use takia_benchmarks::{bench_layout, benchmark_group, TakiaLayoutTree};
+use takia_benchmarks::{TakiaLayoutTree, bench_layout, benchmark_group};
 
-pub const LOREM_IPSUM : &str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+pub const LOREM_IPSUM: &str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
 
 struct ParleyTextContext {
     layout: parley::Layout<[u8; 4]>,
 }
 
 impl ParleyTextContext {
-    fn new(text: &str, font_size: f32, layout_ctx: &mut LayoutContext, font_ctx: &mut FontContext) -> Self {
+    fn new(
+        text: &str,
+        font_size: f32,
+        layout_ctx: &mut LayoutContext,
+        font_ctx: &mut FontContext,
+    ) -> Self {
         let mut builder = layout_ctx.ranged_builder(font_ctx, text, 1.0, false);
         builder.push_default(StyleProperty::FontSize(font_size));
 
@@ -52,7 +59,11 @@ fn measure_function(
     available_space: takia::Size<takia::AvailableSpace>,
     node_context: Option<&mut ParleyTextContext>,
 ) -> Size<f32> {
-    if let Size { width: Some(width), height: Some(height) } = known_dimensions {
+    if let Size {
+        width: Some(width),
+        height: Some(height),
+    } = known_dimensions
+    {
         return Size { width, height };
     }
 
@@ -84,8 +95,12 @@ fn random_grid_track<R: Rng>(rng: &mut R) -> GridTemplateComponent<String> {
 fn random_nxn_grid_style<R: Rng>(rng: &mut R, track_count: usize) -> Style {
     Style {
         display: Display::Grid,
-        grid_template_columns: iter::from_fn(|| Some(random_grid_track(rng))).take(track_count).collect(),
-        grid_template_rows: iter::from_fn(|| Some(random_grid_track(rng))).take(track_count).collect(),
+        grid_template_columns: iter::from_fn(|| Some(random_grid_track(rng)))
+            .take(track_count)
+            .collect(),
+        grid_template_rows: iter::from_fn(|| Some(random_grid_track(rng)))
+            .take(track_count)
+            .collect(),
         ..Default::default()
     }
 }
@@ -93,8 +108,16 @@ fn random_nxn_grid_style<R: Rng>(rng: &mut R, track_count: usize) -> Style {
 fn random_flex_style<R: Rng>(rng: &mut R) -> Style {
     Style {
         display: Display::Flex,
-        flex_direction: if rng.random_bool(0.5) { FlexDirection::Row } else { FlexDirection::Column },
-        flex_wrap: if rng.random_bool(0.5) { FlexWrap::Wrap } else { FlexWrap::NoWrap },
+        flex_direction: if rng.random_bool(0.5) {
+            FlexDirection::Row
+        } else {
+            FlexDirection::Column
+        },
+        flex_wrap: if rng.random_bool(0.5) {
+            FlexWrap::Wrap
+        } else {
+            FlexWrap::NoWrap
+        },
         ..Default::default()
     }
 }
@@ -111,11 +134,14 @@ fn build_mixed_tree(
     if depth == 0 {
         let font_size = 14.0;
         let context = ParleyTextContext::new(LOREM_IPSUM, font_size, layout_ctx, font_ctx);
-        return takia.new_leaf_with_context(Style::default(), context).unwrap();
+        return takia
+            .new_leaf_with_context(Style::default(), context)
+            .unwrap();
     }
 
-    let children: Vec<NodeId> =
-        (0..width).map(|_| build_mixed_tree(takia, layout_ctx, font_ctx, depth - 1, width, rng, !is_grid)).collect();
+    let children: Vec<NodeId> = (0..width)
+        .map(|_| build_mixed_tree(takia, layout_ctx, font_ctx, depth - 1, width, rng, !is_grid))
+        .collect();
 
     let style = if is_grid {
         random_nxn_grid_style(rng, (width as f32).sqrt().ceil() as usize)
@@ -140,66 +166,78 @@ fn mixed_benchmark(c: &mut Criterion) {
             {
                 use takia_benchmarks::cephal_helpers::{available_space, copy_tree_with_context};
                 let mut tree = None;
-                group.bench_function(BenchmarkId::new("cephal", format!("depth_{depth}_width_{width}")), |b| {
-                    bench_layout(
-                        b,
-                        &mut tree,
-                        || {
-                            let mut source = TakiaTree::new();
-                            let mut rng = ChaCha8Rng::seed_from_u64(12345);
-                            let root = build_mixed_tree(
-                                &mut source,
-                                &mut layout_ctx.borrow_mut(),
-                                &mut font_ctx.borrow_mut(),
-                                depth,
-                                width,
-                                &mut rng,
-                                true,
-                            );
-                            copy_tree_with_context(&source, root, &mut |node| {
-                                source.get_node_context(node).map(|_| {
-                                    ParleyTextContext::new(
-                                        LOREM_IPSUM,
-                                        14.0,
-                                        &mut layout_ctx.borrow_mut(),
-                                        &mut font_ctx.borrow_mut(),
-                                    )
-                                })
-                            })
-                        },
-                        |(tree, _)| tree.clear_layout(),
-                        |(tree, root)| {
-                            tree.compute_layout_with_measure(
-                                *root,
-                                available_space(Size::MAX_CONTENT),
-                                |context: &mut ParleyTextContext, input: cephal::MeasureInput, _: &cephal::Style| {
-                                    let axis = |space| match space {
-                                        cephal::AvailableSpace::Definite(value) => AvailableSpace::Definite(value),
-                                        cephal::AvailableSpace::MinContent => AvailableSpace::MinContent,
-                                        cephal::AvailableSpace::MaxContent => AvailableSpace::MaxContent,
-                                    };
-                                    let size = measure_function(
-                                        Size {
-                                            width: input.known_dimensions.width,
-                                            height: input.known_dimensions.height,
-                                        },
-                                        Size {
-                                            width: axis(input.available_space.width),
-                                            height: axis(input.available_space.height),
-                                        },
-                                        Some(context),
-                                    );
-                                    cephal::MeasureOutput::from_size(cephal::Size {
-                                        width: size.width,
-                                        height: size.height,
+                group.bench_function(
+                    BenchmarkId::new("cephal", format!("depth_{depth}_width_{width}")),
+                    |b| {
+                        bench_layout(
+                            b,
+                            &mut tree,
+                            || {
+                                let mut source = TakiaTree::new();
+                                let mut rng = ChaCha8Rng::seed_from_u64(12345);
+                                let root = build_mixed_tree(
+                                    &mut source,
+                                    &mut layout_ctx.borrow_mut(),
+                                    &mut font_ctx.borrow_mut(),
+                                    depth,
+                                    width,
+                                    &mut rng,
+                                    true,
+                                );
+                                copy_tree_with_context(&source, root, &mut |node| {
+                                    source.get_node_context(node).map(|_| {
+                                        ParleyTextContext::new(
+                                            LOREM_IPSUM,
+                                            14.0,
+                                            &mut layout_ctx.borrow_mut(),
+                                            &mut font_ctx.borrow_mut(),
+                                        )
                                     })
-                                },
-                            );
-                        },
-                    )
-                });
+                                })
+                            },
+                            |(tree, _)| tree.clear_layout(),
+                            |(tree, root)| {
+                                tree.compute_layout_with_measure(
+                                    *root,
+                                    available_space(Size::MAX_CONTENT),
+                                    |context: &mut ParleyTextContext,
+                                     input: cephal::MeasureInput,
+                                     _: &cephal::Style| {
+                                        let axis = |space| match space {
+                                            cephal::AvailableSpace::Definite(value) => {
+                                                AvailableSpace::Definite(value)
+                                            }
+                                            cephal::AvailableSpace::MinContent => {
+                                                AvailableSpace::MinContent
+                                            }
+                                            cephal::AvailableSpace::MaxContent => {
+                                                AvailableSpace::MaxContent
+                                            }
+                                        };
+                                        let size = measure_function(
+                                            Size {
+                                                width: input.known_dimensions.width,
+                                                height: input.known_dimensions.height,
+                                            },
+                                            Size {
+                                                width: axis(input.available_space.width),
+                                                height: axis(input.available_space.height),
+                                            },
+                                            Some(context),
+                                        );
+                                        cephal::MeasureOutput::from_size(cephal::Size {
+                                            width: size.width,
+                                            height: size.height,
+                                        })
+                                    },
+                                );
+                            },
+                        )
+                    },
+                );
             }
-            let benchmark_id = BenchmarkId::new("mixed", format!("depth_{}_width_{}", depth, width));
+            let benchmark_id =
+                BenchmarkId::new("mixed", format!("depth_{}_width_{}", depth, width));
             let mut tree = None;
             group.bench_with_input(benchmark_id, &(depth, width), |b, &(depth, width)| {
                 bench_layout(
@@ -231,7 +269,11 @@ fn mixed_benchmark(c: &mut Criterion) {
                                         style,
                                         |_, _| 0.0,
                                         |known_dimensions, available_space| {
-                                            measure_function(known_dimensions, available_space, node_context)
+                                            measure_function(
+                                                known_dimensions,
+                                                available_space,
+                                                node_context,
+                                            )
                                         },
                                     )
                                 },

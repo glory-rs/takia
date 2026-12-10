@@ -1,14 +1,15 @@
-//! Contains TrackCounts used to keep track of the number of tracks in the explicit and implicit grids.
-//! Also contains coordinate conversion functions which depend on those counts
+//! Contains TrackCounts used to keep track of the number of tracks in the explicit and implicit
+//! grids. Also contains coordinate conversion functions which depend on those counts
 //!
-//! Takia uses two coordinate systems to refer to grid lines (the gaps/gutters between rows/columns):
+//! Takia uses two coordinate systems to refer to grid lines (the gaps/gutters between
+//! rows/columns):
 //!
 //!   "CSS Grid Line" coordinates are those used in grid-row/grid-column in the CSS grid spec:
 //!     - 0 is not a valid index
-//!     - The line at left hand (or top) edge of the explicit grid is line 1
-//!       (and counts up from there)
-//!     - The line at the right hand (or bottom) edge of the explicit grid in -1
-//!       (and counts down from there)
+//!     - The line at left hand (or top) edge of the explicit grid is line 1 (and counts up from
+//!       there)
+//!     - The line at the right hand (or bottom) edge of the explicit grid in -1 (and counts down
+//!       from there)
 //!
 //!   "OriginZero" coordinates are a normalized form:
 //!     - The line at left hand (or top) edge of the explicit grid is line 0
@@ -29,11 +30,13 @@
 //!           - even indices (0, 2, 4, etc) represent lines
 //!           - odd indices (1, 3, 5, etc) represent tracks
 //!           - These is always an odd number of
-//!       - Index 1 is the leftmost track of the implicit grid. Index 3 is the second leftmost track, etc.
+//!       - Index 1 is the leftmost track of the implicit grid. Index 3 is the second leftmost
+//!         track, etc.
 //!       - Index 0 is the leftmost grid line. Index 2 is the second leftmost line, etc.
-//!
-use crate::{compute::grid::OriginZeroLine, geometry::Line};
 use core::ops::Range;
+
+use crate::compute::grid::OriginZeroLine;
+use crate::geometry::Line;
 
 /// Stores the number of tracks in a given dimension.
 /// Stores separately the number of tracks in the implicit and explicit grids
@@ -50,7 +53,11 @@ pub(crate) struct TrackCounts {
 impl TrackCounts {
     /// Create a TrackCounts instance from raw track count numbers
     pub const fn from_raw(negative_implicit: u16, explicit: u16, positive_implicit: u16) -> Self {
-        Self { negative_implicit, explicit, positive_implicit }
+        Self {
+            negative_implicit,
+            explicit,
+            positive_implicit,
+        }
     }
 
     /// Count the total number of tracks in the axis

@@ -1,18 +1,19 @@
 //! This module is not required for spec compliance, but is used as a performance optimisation
 //! to reduce the number of allocations required when creating a grid.
-use crate::geometry::Line;
-use crate::style::{GenericGridPlacement, OriginZeroGridPlacement};
 use core::cmp::{max, min};
 
 use super::types::TrackCounts;
-use super::{ItemPlacement, OriginZeroLine, MAX_OZ_LINE, MIN_OZ_LINE};
+use super::{ItemPlacement, MAX_OZ_LINE, MIN_OZ_LINE, OriginZeroLine};
+use crate::geometry::Line;
+use crate::style::{GenericGridPlacement, OriginZeroGridPlacement};
 
 /// Estimate the number of rows and columns in the grid
-/// This is used as a performance optimisation to pre-size vectors and reduce allocations. It also forms a necessary step
-/// in the auto-placement
+/// This is used as a performance optimisation to pre-size vectors and reduce allocations. It also
+/// forms a necessary step in the auto-placement
 ///   - The estimates for the explicit and negative implicit track counts are exact.
-///   - However, the estimates for the positive explicit track count is a lower bound as auto-placement can affect this
-///     in ways which are impossible to predict until the auto-placement algorithm is run.
+///   - However, the estimates for the positive explicit track count is a lower bound as
+///     auto-placement can affect this in ways which are impossible to predict until the
+///     auto-placement algorithm is run.
 ///
 /// Note that this function internally mixes use of grid track numbers and grid line numbers
 pub(crate) fn compute_grid_size_estimate(
@@ -20,56 +21,79 @@ pub(crate) fn compute_grid_size_estimate(
     explicit_row_count: u16,
     placements: &[ItemPlacement],
 ) -> (TrackCounts, TrackCounts) {
-    // Iterate over children, producing an estimate of the min and max grid lines (in origin-zero coordinates where)
-    // along with the span of each item
-    let (col_min, col_max, col_max_span, row_min, row_max, row_max_span) = get_known_child_positions(placements);
+    // Iterate over children, producing an estimate of the min and max grid lines (in origin-zero
+    // coordinates where) along with the span of each item
+    let (col_min, col_max, col_max_span, row_min, row_max, row_max_span) =
+        get_known_child_positions(placements);
 
     // Compute *track* count estimates for each axis from:
     //   - The explicit track counts
     //   - The origin-zero coordinate min and max grid line variables
     let negative_implicit_inline_tracks = col_min.implied_negative_implicit_tracks();
     let explicit_inline_tracks = explicit_col_count;
-    let mut positive_implicit_inline_tracks = col_max.implied_positive_implicit_tracks(explicit_col_count);
+    let mut positive_implicit_inline_tracks =
+        col_max.implied_positive_implicit_tracks(explicit_col_count);
     let negative_implicit_block_tracks = row_min.implied_negative_implicit_tracks();
     let explicit_block_tracks = explicit_row_count;
-    let mut positive_implicit_block_tracks = row_max.implied_positive_implicit_tracks(explicit_row_count);
+    let mut positive_implicit_block_tracks =
+        row_max.implied_positive_implicit_tracks(explicit_row_count);
 
-    // In each axis, adjust positive track estimate if any items have a span that does not fit within
-    // the total number of tracks in the estimate
-    let tot_inline_tracks = negative_implicit_inline_tracks + explicit_inline_tracks + positive_implicit_inline_tracks;
+    // In each axis, adjust positive track estimate if any items have a span that does not fit
+    // within the total number of tracks in the estimate
+    let tot_inline_tracks =
+        negative_implicit_inline_tracks + explicit_inline_tracks + positive_implicit_inline_tracks;
     if tot_inline_tracks < col_max_span {
-        positive_implicit_inline_tracks = col_max_span - explicit_inline_tracks - negative_implicit_inline_tracks;
+        positive_implicit_inline_tracks =
+            col_max_span - explicit_inline_tracks - negative_implicit_inline_tracks;
     }
 
-    let tot_block_tracks = negative_implicit_block_tracks + explicit_block_tracks + positive_implicit_block_tracks;
+    let tot_block_tracks =
+        negative_implicit_block_tracks + explicit_block_tracks + positive_implicit_block_tracks;
     if tot_block_tracks < row_max_span {
-        positive_implicit_block_tracks = row_max_span - explicit_block_tracks - negative_implicit_block_tracks;
+        positive_implicit_block_tracks =
+            row_max_span - explicit_block_tracks - negative_implicit_block_tracks;
     }
 
-    let column_counts =
-        TrackCounts::from_raw(negative_implicit_inline_tracks, explicit_inline_tracks, positive_implicit_inline_tracks);
+    let column_counts = TrackCounts::from_raw(
+        negative_implicit_inline_tracks,
+        explicit_inline_tracks,
+        positive_implicit_inline_tracks,
+    );
 
-    let row_counts =
-        TrackCounts::from_raw(negative_implicit_block_tracks, explicit_block_tracks, positive_implicit_block_tracks);
+    let row_counts = TrackCounts::from_raw(
+        negative_implicit_block_tracks,
+        explicit_block_tracks,
+        positive_implicit_block_tracks,
+    );
 
     (column_counts, row_counts)
 }
 
-/// Iterate over the children's `grid-row`/`grid-column` styles (named lines resolved), producing an estimate of the
-/// min and max grid *lines* along with the span of each item
+/// Iterate over the children's `grid-row`/`grid-column` styles (named lines resolved), producing an
+/// estimate of the min and max grid *lines* along with the span of each item
 ///
 /// Min and max grid lines are returned in origin-zero coordinates)
 /// The span is measured in tracks spanned
 fn get_known_child_positions(
     placements: &[ItemPlacement],
-) -> (OriginZeroLine, OriginZeroLine, u16, OriginZeroLine, OriginZeroLine, u16) {
+) -> (
+    OriginZeroLine,
+    OriginZeroLine,
+    u16,
+    OriginZeroLine,
+    OriginZeroLine,
+    u16,
+) {
     let (mut col_min, mut col_max, mut col_max_span) = (OriginZeroLine(0), OriginZeroLine(0), 0);
     let (mut row_min, mut row_max, mut row_max_span) = (OriginZeroLine(0), OriginZeroLine(0), 0);
     placements.iter().for_each(|placement| {
-        // Note: that the children reference the lines in between (and around) the tracks not tracks themselves,
-        // and thus we must subtract 1 to get an accurate estimate of the number of tracks
-        let (child_col_min, child_col_max, child_col_span) = child_min_line_max_line_span(placement.horizontal);
-        let (child_row_min, child_row_max, child_row_span) = child_min_line_max_line_span(placement.vertical);
+        // Note: that the children reference the lines in between (and around) the tracks not tracks
+        // themselves, and thus we must subtract 1 to get an accurate estimate of the number of
+        // tracks
+        let (child_col_min, child_col_max, child_col_span) =
+            child_min_line_max_line_span(placement.horizontal);
+        let (child_row_min, child_row_max, child_row_span) =
+            child_min_line_max_line_span(placement.vertical);
 
         col_min = min(col_min, child_col_min);
         col_max = max(col_max, child_col_max);
@@ -79,22 +103,33 @@ fn get_known_child_positions(
         row_max_span = max(row_max_span, child_row_span);
     });
 
-    (col_min, col_max, col_max_span, row_min, row_max, row_max_span)
+    (
+        col_min,
+        col_max,
+        col_max_span,
+        row_min,
+        row_max,
+        row_max_span,
+    )
 }
 
 /// Helper function for `compute_grid_size_estimate`
-/// Produces a conservative estimate of the greatest and smallest grid lines used by a single grid item
+/// Produces a conservative estimate of the greatest and smallest grid lines used by a single grid
+/// item
 ///
 /// Values are returned in origin-zero coordinates
 #[inline]
-fn child_min_line_max_line_span(oz_line: Line<OriginZeroGridPlacement>) -> (OriginZeroLine, OriginZeroLine, u16) {
+fn child_min_line_max_line_span(
+    oz_line: Line<OriginZeroGridPlacement>,
+) -> (OriginZeroLine, OriginZeroLine, u16) {
     use GenericGridPlacement::*;
 
     // 8.3.1. Grid Placement Conflict Handling
-    // A. If the placement for a grid item contains two lines, and the start line is further end-ward than the end line, swap the two lines.
-    // B. If the start line is equal to the end line, remove the end line.
-    // C. If the placement contains two spans, remove the one contributed by the end grid-placement property.
-    // D. If the placement contains only a span for a named line, replace it with a span of 1.
+    // A. If the placement for a grid item contains two lines, and the start line is further
+    // end-ward than the end line, swap the two lines. B. If the start line is equal to the end
+    // line, remove the end line. C. If the placement contains two spans, remove the one contributed
+    // by the end grid-placement property. D. If the placement contains only a span for a named
+    // line, replace it with a span of 1.
 
     let min = match (oz_line.start, oz_line.end) {
         // Both tracks specified
@@ -117,7 +152,8 @@ fn child_min_line_max_line_span(oz_line: Line<OriginZeroGridPlacement>) -> (Orig
         (Span(span), Line(track)) => track - span,
 
         // Only spans or autos
-        // We ignore spans here by returning 0 which never effect the estimate as these are accounted for separately
+        // We ignore spans here by returning 0 which never effect the estimate as these are
+        // accounted for separately
         (Auto | Span(_), Auto | Span(_)) => OriginZeroLine(0),
     };
 
@@ -141,12 +177,13 @@ fn child_min_line_max_line_span(oz_line: Line<OriginZeroGridPlacement>) -> (Orig
         (Span(_), Line(track)) => track,
 
         // Only spans or autos
-        // We ignore spans here by returning 0 which never effect the estimate as these are accounted for separately
+        // We ignore spans here by returning 0 which never effect the estimate as these are
+        // accounted for separately
         (Auto | Span(_), Auto | Span(_)) => OriginZeroLine(0),
     };
 
-    // Calculate span only for indefinitely placed items as we don't need for other items (whose required space will
-    // be taken into account by min and max)
+    // Calculate span only for indefinitely placed items as we don't need for other items (whose
+    // required space will be taken into account by min and max)
     let span = match (oz_line.start, oz_line.end) {
         (Auto | Span(_), Auto | Span(_)) => oz_line.indefinite_span(),
         _ => 1,
@@ -165,8 +202,7 @@ fn child_min_line_max_line_span(oz_line: Line<OriginZeroGridPlacement>) -> (Orig
 #[cfg(test)]
 mod tests {
     mod test_child_min_max_line {
-        use super::super::child_min_line_max_line_span;
-        use super::super::OriginZeroLine;
+        use super::super::{OriginZeroLine, child_min_line_max_line_span};
         use crate::geometry::Line;
         use crate::style::GridPlacement;
         use crate::style_helpers::*;
@@ -174,7 +210,11 @@ mod tests {
         #[test]
         fn child_min_max_line_auto() {
             let (min_col, max_col, span) = child_min_line_max_line_span(
-                Line::<GridPlacement<String>> { start: line(5), end: span(6) }.into_origin_zero_ignoring_named(6),
+                Line::<GridPlacement<String>> {
+                    start: line(5),
+                    end: span(6),
+                }
+                .into_origin_zero_ignoring_named(6),
             );
             assert_eq!(min_col, OriginZeroLine(4));
             assert_eq!(max_col, OriginZeroLine(10));
@@ -184,7 +224,11 @@ mod tests {
         #[test]
         fn child_min_max_line_negative_track() {
             let (min_col, max_col, span) = child_min_line_max_line_span(
-                Line::<GridPlacement<String>> { start: line(-5), end: span(3) }.into_origin_zero_ignoring_named(6),
+                Line::<GridPlacement<String>> {
+                    start: line(-5),
+                    end: span(3),
+                }
+                .into_origin_zero_ignoring_named(6),
             );
             assert_eq!(min_col, OriginZeroLine(2));
             assert_eq!(max_col, OriginZeroLine(5));
@@ -193,11 +237,11 @@ mod tests {
     }
 
     mod test_initial_grid_sizing {
-        use super::super::{compute_grid_size_estimate, TrackCounts};
-        use crate::compute::grid::util::test_helpers::*;
-        use crate::compute::grid::NamedLineResolver;
-        use crate::style_helpers::*;
+        use super::super::{TrackCounts, compute_grid_size_estimate};
         use crate::Style;
+        use crate::compute::grid::NamedLineResolver;
+        use crate::compute::grid::util::test_helpers::*;
+        use crate::style_helpers::*;
 
         fn estimate(
             explicit_col_count: u16,
@@ -207,8 +251,12 @@ mod tests {
             let mut name_resolver = NamedLineResolver::new(&Style::DEFAULT, 0, 0);
             name_resolver.set_explicit_column_count(explicit_col_count);
             name_resolver.set_explicit_row_count(explicit_row_count);
-            let placements =
-                resolve_named_lines(child_styles.iter(), &name_resolver, explicit_col_count, explicit_row_count);
+            let placements = resolve_named_lines(
+                child_styles.iter(),
+                &name_resolver,
+                explicit_col_count,
+                explicit_row_count,
+            );
             compute_grid_size_estimate(explicit_col_count, explicit_row_count, &placements)
         }
 

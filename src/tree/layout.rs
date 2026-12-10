@@ -1,6 +1,8 @@
 //! Final data structures that represent the high-level UI layout
 use crate::geometry::{AbsoluteAxis, Line, Point, Rect, Size};
-use crate::style::{AlignItemsKeyword, AlignSelf, AlignmentSafety, AvailableSpace, CheapCloneStr, Position};
+use crate::style::{
+    AlignItemsKeyword, AlignSelf, AlignmentSafety, AvailableSpace, CheapCloneStr, Position,
+};
 use crate::style_helpers::TakiaMaxContent;
 use crate::sys::DefaultCheapStr;
 use crate::tree::NodeId;
@@ -29,7 +31,9 @@ impl ScrollableOverflow {
     /// Pack an origin-containing rectangle and its physical scroll-origin directions.
     #[inline]
     pub fn new(rect: Rect<f32>, reversed: Point<bool>) -> Self {
-        debug_assert!(rect.left <= 0.0 && rect.top <= 0.0 && rect.right >= 0.0 && rect.bottom >= 0.0);
+        debug_assert!(
+            rect.left <= 0.0 && rect.top <= 0.0 && rect.right >= 0.0 && rect.bottom >= 0.0
+        );
         Self(Rect {
             right: rect.right.copysign(if reversed.x { -1.0 } else { 1.0 }),
             bottom: rect.bottom.copysign(if reversed.y { -1.0 } else { 1.0 }),
@@ -40,7 +44,11 @@ impl ScrollableOverflow {
     /// The physical overflow rectangle, with the packed signs restored.
     #[inline(always)]
     pub fn rect(self) -> Rect<f32> {
-        Rect { right: self.0.right.abs(), bottom: self.0.bottom.abs(), ..self.0 }
+        Rect {
+            right: self.0.right.abs(),
+            bottom: self.0.bottom.abs(),
+            ..self.0
+        }
     }
 
     /// The physical left overflow edge.
@@ -70,7 +78,10 @@ impl ScrollableOverflow {
     /// Whether the physical x/y scroll origins are at the right/bottom edges.
     #[inline(always)]
     pub fn is_reversed(self) -> Point<bool> {
-        Point { x: self.0.right.is_sign_negative(), y: self.0.bottom.is_sign_negative() }
+        Point {
+            x: self.0.right.is_sign_negative(),
+            y: self.0.bottom.is_sign_negative(),
+        }
     }
 
     /// Swap the physical axes, preserving origin directions and signed zeroes.
@@ -121,8 +132,9 @@ impl serde::Serialize for ScrollableOverflow {
 pub enum RunMode {
     /// A full layout for this node and all children should be computed
     PerformLayout,
-    /// The layout algorithm should be executed such that an accurate container size for the node can be determined.
-    /// Layout steps that aren't necessary for determining the container size of the current node can be skipped.
+    /// The layout algorithm should be executed such that an accurate container size for the node
+    /// can be determined. Layout steps that aren't necessary for determining the container size of
+    /// the current node can be skipped.
     ComputeSize,
     /// This node should have a null layout set as it has been hidden (i.e. using `Display::None`)
     PerformHiddenLayout,
@@ -150,14 +162,23 @@ pub struct CollapsibleMarginSet {
 
 impl CollapsibleMarginSet {
     /// A default margin set with no collapsible margins
-    pub const ZERO: Self = Self { positive: 0.0, negative: 0.0 };
+    pub const ZERO: Self = Self {
+        positive: 0.0,
+        negative: 0.0,
+    };
 
     /// Create a set from a single margin
     pub fn from_margin(margin: f32) -> Self {
         if margin >= 0.0 {
-            Self { positive: margin, negative: 0.0 }
+            Self {
+                positive: margin,
+                negative: 0.0,
+            }
         } else {
-            Self { positive: 0.0, negative: margin }
+            Self {
+                positive: 0.0,
+                negative: margin,
+            }
         }
     }
 
@@ -228,7 +249,8 @@ impl TryFrom<RequestedAxis> for AbsoluteAxis {
     }
 }
 
-/// A struct containing the inputs constraints/hints for laying out a node, which are passed in by the parent
+/// A struct containing the inputs constraints/hints for laying out a node, which are passed in by
+/// the parent
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct LayoutInput {
@@ -239,36 +261,40 @@ pub struct LayoutInput {
     /// Which axis we need the size of
     pub axis: RequestedAxis,
 
-    /// Known dimensions represent dimensions (width/height) which should be taken as fixed when performing layout.
-    /// For example, if known_dimensions.width is set to Some(WIDTH) then this means something like:
+    /// Known dimensions represent dimensions (width/height) which should be taken as fixed when
+    /// performing layout. For example, if known_dimensions.width is set to Some(WIDTH) then this
+    /// means something like:
     ///
     ///    "What would the height of this node be, assuming the width is WIDTH"
     ///
-    /// Layout functions will be called with both known_dimensions set for final layout. Where the meaning is:
+    /// Layout functions will be called with both known_dimensions set for final layout. Where the
+    /// meaning is:
     ///
     ///   "The exact size of this node is WIDTHxHEIGHT. Please lay out your children"
-    ///
     pub known_dimensions: Size<Option<f32>>,
-    /// Whether each known dimension should be treated as a *definite* size when laying out the node's
-    /// own content (resolving percentage sizes of children, and collecting flex items into flex lines).
+    /// Whether each known dimension should be treated as a *definite* size when laying out the
+    /// node's own content (resolving percentage sizes of children, and collecting flex items into
+    /// flex lines).
     ///
-    /// This should be set to `false` for a dimension when a parent imposes a known dimension on a node
-    /// that is derived from the node's own content, and is therefore indefinite per CSS. For example,
-    /// the post-flexing main size of a flex item is indefinite if the flex container's main size is
-    /// indefinite and the item's used flex basis is not definite
+    /// This should be set to `false` for a dimension when a parent imposes a known dimension on a
+    /// node that is derived from the node's own content, and is therefore indefinite per CSS. For
+    /// example, the post-flexing main size of a flex item is indefinite if the flex container's
+    /// main size is indefinite and the item's used flex basis is not definite
     /// (see <https://www.w3.org/TR/css-flexbox-1/#definite-sizes>).
     ///
-    /// This flag is ignored (treated as `true`) for axes where the corresponding known dimension is `None`.
+    /// This flag is ignored (treated as `true`) for axes where the corresponding known dimension
+    /// is `None`.
     pub known_dimensions_are_definite: Size<bool>,
     /// Parent size dimensions are intended to be used for percentage resolution.
     pub parent_size: Size<Option<f32>>,
-    /// Available space represents an amount of space to layout into, and is used as a soft constraint
-    /// for the purpose of wrapping.
+    /// Available space represents an amount of space to layout into, and is used as a soft
+    /// constraint for the purpose of wrapping.
     ///
     /// A definite available space is the space available to the node's border box: the parent
     /// subtracts the node's margins before passing it, and the node must not subtract them again.
     pub available_space: Size<AvailableSpace>,
-    /// Specific to CSS Block layout. Used for correctly computing margin collapsing. You probably want to set this to `Line::FALSE`.
+    /// Specific to CSS Block layout. Used for correctly computing margin collapsing. You probably
+    /// want to set this to `Line::FALSE`.
     pub vertical_margins_are_collapsible: Line<bool>,
 }
 
@@ -279,7 +305,10 @@ impl LayoutInput {
         run_mode: RunMode::PerformHiddenLayout,
         // The rest will be ignored
         known_dimensions: Size::NONE,
-        known_dimensions_are_definite: Size { width: true, height: true },
+        known_dimensions_are_definite: Size {
+            width: true,
+            height: true,
+        },
         parent_size: Size::NONE,
         available_space: Size::MAX_CONTENT,
         sizing_mode: SizingMode::InherentSize,
@@ -307,8 +336,8 @@ impl LayoutInput {
     }
 }
 
-/// The first and last baselines of a node in the horizontal axis (i.e. baselines for horizontal text,
-/// measured as an offset from the top edge of the node's border box).
+/// The first and last baselines of a node in the horizontal axis (i.e. baselines for horizontal
+/// text, measured as an offset from the top edge of the node's border box).
 ///
 /// A baseline is the line on which text sits. See <https://www.w3.org/TR/css-writing-modes-3/#intro-baselines>
 /// for details.
@@ -323,7 +352,10 @@ pub struct Baselines {
 
 impl Baselines {
     /// A `Baselines` with neither a first nor a last baseline
-    pub const NONE: Self = Self { first: None, last: None };
+    pub const NONE: Self = Self {
+        first: None,
+        last: None,
+    };
 
     /// Create a `Baselines` from just a first baseline
     pub const fn from_first(first: Option<f32>) -> Self {
@@ -370,7 +402,11 @@ pub struct AxisStaticAlign {
 impl AxisStaticAlign {
     /// Create a `AxisStaticAlign` from a keyword with no safe fallback
     pub const fn from_keyword(keyword: AxisStaticEdge) -> Self {
-        Self { keyword, safety: AlignmentSafety::Default, fallback: keyword }
+        Self {
+            keyword,
+            safety: AlignmentSafety::Default,
+            fallback: keyword,
+        }
     }
 }
 
@@ -395,7 +431,13 @@ impl AxisStaticPosition {
     /// Create a `AxisStaticPosition` with a degenerate (zero-extent) area at `anchor` and no
     /// safe fallback
     pub const fn from_edge(anchor: f32, edge: AxisStaticEdge) -> Self {
-        Self { area: Line { start: anchor, end: anchor }, align: AxisStaticAlign::from_keyword(edge) }
+        Self {
+            area: Line {
+                start: anchor,
+                end: anchor,
+            },
+            align: AxisStaticAlign::from_keyword(edge),
+        }
     }
 
     /// Create a `AxisStaticPosition` which aligns the box within `area` according to its
@@ -410,14 +452,19 @@ impl AxisStaticPosition {
     /// containing block, in which case `start` and `end` are flipped.
     pub fn from_alignment(alignment: AlignSelf, area: Line<f32>, axis_is_rtl: bool) -> Self {
         debug_assert!(
-            !matches!(alignment.keyword, AlignItemsKeyword::SelfStart | AlignItemsKeyword::SelfEnd),
+            !matches!(
+                alignment.keyword,
+                AlignItemsKeyword::SelfStart | AlignItemsKeyword::SelfEnd
+            ),
             "self-start/self-end must be resolved before computing the static position"
         );
         /// The edge of the static-position rectangle that a (resolved) alignment keyword
         /// aligns the box to. Normal and Stretch (and anything else that is not an end or
         /// center alignment) fall back to start-alignment for static-position purposes.
         fn edge_for(keyword: AlignItemsKeyword, axis_is_rtl: bool) -> AxisStaticEdge {
-            let start_position = !matches!(keyword, AlignItemsKeyword::End | AlignItemsKeyword::FlexEnd) ^ axis_is_rtl;
+            let start_position =
+                !matches!(keyword, AlignItemsKeyword::End | AlignItemsKeyword::FlexEnd)
+                    ^ axis_is_rtl;
             match keyword {
                 AlignItemsKeyword::Center => AxisStaticEdge::Center,
                 _ if start_position => AxisStaticEdge::Start,
@@ -450,7 +497,8 @@ impl AxisStaticPosition {
 pub struct OofCandidate {
     /// The id of the out-of-flow node
     pub node: NodeId,
-    /// The `order` value that the node's layout should be assigned (its child index within its parent)
+    /// The `order` value that the node's layout should be assigned (its child index within its
+    /// parent)
     pub order: u32,
     /// The position style of the node (`Position::Absolute` or `Position::Fixed`)
     pub position: Position,
@@ -485,19 +533,27 @@ impl OofCandidates {
     /// The candidates as a slice
     #[inline]
     pub fn as_slice(&self) -> &[OofCandidate] {
-        self.inner.as_ref().map(|boxed| boxed.as_slice()).unwrap_or(&[])
+        self.inner
+            .as_ref()
+            .map(|boxed| boxed.as_slice())
+            .unwrap_or(&[])
     }
 
     /// The candidates as a mutable slice
     #[inline]
     pub fn as_mut_slice(&mut self) -> &mut [OofCandidate] {
-        self.inner.as_mut().map(|boxed| boxed.as_mut_slice()).unwrap_or(&mut [])
+        self.inner
+            .as_mut()
+            .map(|boxed| boxed.as_mut_slice())
+            .unwrap_or(&mut [])
     }
 
     /// Append a candidate to the list
     #[inline]
     pub fn push(&mut self, candidate: OofCandidate) {
-        self.inner.get_or_insert_with(Default::default).push(candidate);
+        self.inner
+            .get_or_insert_with(Default::default)
+            .push(candidate);
     }
 
     /// Move all candidates from `other` into `self`, leaving `other` empty
@@ -572,10 +628,10 @@ pub struct OofPositioningArea {
 
 /// A struct containing the result of laying a single node, which is returned up to the parent node
 ///
-/// A baseline is the line on which text sits. Your node likely has a baseline if it is a text node, or contains
-/// children that may be text nodes. See <https://www.w3.org/TR/css-writing-modes-3/#intro-baselines> for details.
-/// If your node does not have a baseline (or you are unsure how to compute it), then simply return `Baselines::NONE`
-/// for the baselines field
+/// A baseline is the line on which text sits. Your node likely has a baseline if it is a text node,
+/// or contains children that may be text nodes. See <https://www.w3.org/TR/css-writing-modes-3/#intro-baselines> for details.
+/// If your node does not have a baseline (or you are unsure how to compute it), then simply return
+/// `Baselines::NONE` for the baselines field
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct LayoutOutput {
@@ -590,15 +646,16 @@ pub struct LayoutOutput {
     /// Top margin that can be collapsed with. This is used for CSS block layout and can be set to
     /// `CollapsibleMarginSet::ZERO` for other layout modes that don't support margin collapsing
     pub top_margin: CollapsibleMarginSet,
-    /// Bottom margin that can be collapsed with. This is used for CSS block layout and can be set to
-    /// `CollapsibleMarginSet::ZERO` for other layout modes that don't support margin collapsing
+    /// Bottom margin that can be collapsed with. This is used for CSS block layout and can be set
+    /// to `CollapsibleMarginSet::ZERO` for other layout modes that don't support margin collapsing
     pub bottom_margin: CollapsibleMarginSet,
-    /// Whether margins can be collapsed through this node. This is used for CSS block layout and can
-    /// be set to `false` for other layout modes that don't support margin collapsing
+    /// Whether margins can be collapsed through this node. This is used for CSS block layout and
+    /// can be set to `false` for other layout modes that don't support margin collapsing
     pub margins_can_collapse_through: bool,
     /// Out-of-flow (absolute/fixed) descendants of this node for which this node is *not* the
     /// containing block. These bubble up the tree until they reach their containing block, which
-    /// lays them out. Empty (allocation-free) when there are no such descendants (the common case).
+    /// lays them out. Empty (allocation-free) when there are no such descendants (the common
+    /// case).
     ///
     /// Candidates are only produced by `RunMode::PerformLayout` passes.
     ///
@@ -632,7 +689,8 @@ impl LayoutOutput {
     /// A blank layout output
     pub const DEFAULT: Self = Self::HIDDEN;
 
-    /// Constructor to create a `LayoutOutput` from just the size, scrollable overflow rectangle and baselines
+    /// Constructor to create a `LayoutOutput` from just the size, scrollable overflow rectangle and
+    /// baselines
     pub fn from_sizes_and_baselines(
         size: Size<f32>,
         #[cfg_attr(not(feature = "content_size"), allow(unused_variables))]
@@ -671,9 +729,10 @@ impl LayoutOutput {
             bottom_margin: CollapsibleMarginSet::ZERO,
             margins_can_collapse_through: false,
             oof_candidates: self.oof_candidates,
-            oof_positioning_area: self
-                .oof_positioning_area
-                .map(|area| OofPositioningArea { size: area.size.transpose(), offset: area.offset.transpose() }),
+            oof_positioning_area: self.oof_positioning_area.map(|area| OofPositioningArea {
+                size: area.size.transpose(),
+                offset: area.offset.transpose(),
+            }),
         }
     }
 
@@ -707,7 +766,8 @@ pub struct Layout {
     /// A normal axis has range `0..scroll_width()` (or `scroll_height()`); a reversed axis
     /// has range `-scroll_width()..0` (or `-scroll_height()..0`). The initial offset is zero.
     pub scrollable_overflow_rect: ScrollableOverflow,
-    /// The size of the scrollbars in each dimension. If there is no scrollbar then the size will be zero.
+    /// The size of the scrollbars in each dimension. If there is no scrollbar then the size will
+    /// be zero.
     pub scrollbar_size: Size<f32>,
     /// The size of the borders of the node
     pub border: Rect<f32>,
@@ -766,19 +826,30 @@ impl Layout {
     /// Get the width of the node's content box
     #[inline]
     pub fn content_box_width(&self) -> f32 {
-        self.size.width - self.padding.left - self.padding.right - self.border.left - self.border.right
+        self.size.width
+            - self.padding.left
+            - self.padding.right
+            - self.border.left
+            - self.border.right
     }
 
     /// Get the height of the node's content box
     #[inline]
     pub fn content_box_height(&self) -> f32 {
-        self.size.height - self.padding.top - self.padding.bottom - self.border.top - self.border.bottom
+        self.size.height
+            - self.padding.top
+            - self.padding.bottom
+            - self.border.top
+            - self.border.bottom
     }
 
     /// Get the size of the node's content box
     #[inline]
     pub fn content_box_size(&self) -> Size<f32> {
-        Size { width: self.content_box_width(), height: self.content_box_height() }
+        Size {
+            width: self.content_box_width(),
+            height: self.content_box_height(),
+        }
     }
 
     /// Get x offset of the node's content box relative to it's parent's border box
@@ -795,14 +866,16 @@ impl Layout {
 #[cfg(feature = "content_size")]
 impl Layout {
     /// Return the magnitude of the reachable horizontal scroll range.
-    /// This is the reachable extent of the content less the width of the padding box, floored at zero.
+    /// This is the reachable extent of the content less the width of the padding box, floored at
+    /// zero.
     pub fn scroll_width(&self) -> f32 {
         if self.scrollable_overflow_rect.is_reversed().x {
             return -self.scrollable_overflow_rect.left();
         }
         f32_max(
             0.0,
-            self.scrollable_overflow_rect.right() + f32_min(self.scrollbar_size.width, self.size.width)
+            self.scrollable_overflow_rect.right()
+                + f32_min(self.scrollbar_size.width, self.size.width)
                 - self.size.width
                 + self.border.left
                 + self.border.right,
@@ -810,14 +883,16 @@ impl Layout {
     }
 
     /// Return the magnitude of the reachable vertical scroll range.
-    /// This is the reachable extent of the content less the height of the padding box, floored at zero.
+    /// This is the reachable extent of the content less the height of the padding box, floored at
+    /// zero.
     pub fn scroll_height(&self) -> f32 {
         if self.scrollable_overflow_rect.is_reversed().y {
             return -self.scrollable_overflow_rect.top();
         }
         f32_max(
             0.0,
-            self.scrollable_overflow_rect.bottom() + f32_min(self.scrollbar_size.height, self.size.height)
+            self.scrollable_overflow_rect.bottom()
+                + f32_min(self.scrollbar_size.height, self.size.height)
                 - self.size.height
                 + self.border.top
                 + self.border.bottom,
@@ -849,8 +924,18 @@ mod scrollable_overflow_tests {
     fn side_accessors_match_restored_rectangle() {
         for rect in [
             Rect::ZERO,
-            Rect { left: -0.0, top: -0.0, right: 0.0, bottom: 0.0 },
-            Rect { left: -10.0, top: -20.0, right: 30.0, bottom: 40.0 },
+            Rect {
+                left: -0.0,
+                top: -0.0,
+                right: 0.0,
+                bottom: 0.0,
+            },
+            Rect {
+                left: -10.0,
+                top: -20.0,
+                right: 30.0,
+                bottom: 40.0,
+            },
         ] {
             for x in [false, true] {
                 for y in [false, true] {
@@ -871,7 +956,12 @@ mod scrollable_overflow_tests {
             for bottom in [0.0, 20.0] {
                 for x in [false, true] {
                     for y in [false, true] {
-                        let rect = Rect { left: -0.0, right, top: -0.0, bottom };
+                        let rect = Rect {
+                            left: -0.0,
+                            right,
+                            top: -0.0,
+                            bottom,
+                        };
                         let reversed = Point { x, y };
                         let overflow = ScrollableOverflow::new(rect, reversed);
                         assert_eq!(overflow.left().to_bits(), (-0.0_f32).to_bits());
@@ -888,14 +978,29 @@ mod scrollable_overflow_tests {
             }
         }
         assert_eq!(ScrollableOverflow::default(), ScrollableOverflow::ZERO);
-        assert_ne!(ScrollableOverflow::ZERO, ScrollableOverflow::new(Rect::ZERO, Point { x: true, y: false }));
         assert_ne!(
             ScrollableOverflow::ZERO,
-            ScrollableOverflow::new(Rect { left: -0.0, ..Rect::ZERO }, Point { x: false, y: false })
+            ScrollableOverflow::new(Rect::ZERO, Point { x: true, y: false })
         );
         assert_ne!(
             ScrollableOverflow::ZERO,
-            ScrollableOverflow::new(Rect { top: -0.0, ..Rect::ZERO }, Point { x: false, y: false })
+            ScrollableOverflow::new(
+                Rect {
+                    left: -0.0,
+                    ..Rect::ZERO
+                },
+                Point { x: false, y: false }
+            )
+        );
+        assert_ne!(
+            ScrollableOverflow::ZERO,
+            ScrollableOverflow::new(
+                Rect {
+                    top: -0.0,
+                    ..Rect::ZERO
+                },
+                Point { x: false, y: false }
+            )
         );
     }
 
@@ -903,14 +1008,25 @@ mod scrollable_overflow_tests {
     #[cfg(debug_assertions)]
     #[should_panic]
     fn packing_rejects_invalid_rectangles() {
-        ScrollableOverflow::new(Rect { left: 1.0, ..Rect::ZERO }, Point { x: false, y: false });
+        ScrollableOverflow::new(
+            Rect {
+                left: 1.0,
+                ..Rect::ZERO
+            },
+            Point { x: false, y: false },
+        );
     }
 
     #[test]
     #[cfg(feature = "serde")]
     fn serialization_exposes_rect_and_flags_not_packed_signs() {
         let overflow = ScrollableOverflow::new(
-            Rect { left: -10.0, right: 20.0, top: 0.0, bottom: 0.0 },
+            Rect {
+                left: -10.0,
+                right: 20.0,
+                top: 0.0,
+                bottom: 0.0,
+            },
             Point { x: true, y: true },
         );
         assert_eq!(

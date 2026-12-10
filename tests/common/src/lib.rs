@@ -1,4 +1,6 @@
-use takia::{compute_leaf_layout, LayoutInput, LayoutOutput, NodeId, ResolveOrZero, Size, Style, TakiaTree};
+use takia::{
+    LayoutInput, LayoutOutput, NodeId, ResolveOrZero, Size, Style, TakiaTree, compute_leaf_layout,
+};
 
 /// Creates a `TakiaTree` that uses `TestNodeContext`. The purpose of this function is
 /// to allow `TakiaTree` to be monomophised once in this crate rather than separately for
@@ -20,7 +22,10 @@ pub struct TestNodeContext {
 impl TestNodeContext {
     /// Create a new `TestNodeContext` from `TestMeasureData`
     pub const fn new(measure_data: TestMeasureData) -> Self {
-        Self { count: 0, measure_data }
+        Self {
+            count: 0,
+            measure_data,
+        }
     }
 
     /// Create a `TestNodeContext` for a zero-sized node
@@ -35,13 +40,19 @@ impl TestNodeContext {
 
     /// Create a `TestNodeContext` for a node with a width and aspect-ratio
     pub const fn aspect_ratio(width: f32, height_ratio: f32) -> Self {
-        let data = AspectRatioMeasureData { width, height_ratio };
+        let data = AspectRatioMeasureData {
+            width,
+            height_ratio,
+        };
         Self::new(TestMeasureData::AspectRatio(data))
     }
 
     /// Create a `TestNodeContext` for a node with text using the Ahem font
     pub const fn ahem_text(text_content: String, writing_mode: WritingMode) -> Self {
-        let data = AhemTextMeasureData { text_content, writing_mode };
+        let data = AhemTextMeasureData {
+            text_content,
+            writing_mode,
+        };
         Self::new(TestMeasureData::AhemText(data))
     }
 }
@@ -75,11 +86,17 @@ pub fn test_measure_function(
         style,
         |_, _| 0.0,
         |known_dimensions, available_space| {
-            if let Size { width: Some(width), height: Some(height) } = known_dimensions {
+            if let Size {
+                width: Some(width),
+                height: Some(height),
+            } = known_dimensions
+            {
                 return Size { width, height };
             }
 
-            let Some(context) = context else { return known_dimensions.map(|d| d.unwrap_or(0.0)) };
+            let Some(context) = context else {
+                return known_dimensions.map(|d| d.unwrap_or(0.0));
+            };
 
             // Increment count
             context.count += 1;
@@ -99,11 +116,18 @@ pub fn test_measure_function(
     );
     // Ahem text (10px, line-height 1): ascent 8px and descent 2px per line
     if is_horizontal_text {
-        let padding = style.padding.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
-        let border = style.border.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
+        let padding = style
+            .padding
+            .resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
+        let border = style
+            .border
+            .resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
         let first = padding.top + border.top + 8.0;
         let last = output.size.height - padding.bottom - border.bottom - 2.0;
-        output.baselines = takia::Baselines { first: Some(first), last: Some(last.max(first)) };
+        output.baselines = takia::Baselines {
+            first: Some(first),
+            last: Some(last.max(first)),
+        };
     }
     output
 }
@@ -159,8 +183,8 @@ impl AhemTextMeasureData {
         known_dimensions: takia::Size<Option<f32>>,
         available_space: takia::Size<takia::AvailableSpace>,
     ) -> takia::Size<f32> {
-        use takia::prelude::*;
         use takia::AbsoluteAxis;
+        use takia::prelude::*;
 
         const ZWS: char = '\u{200B}';
         const H_WIDTH: f32 = 10.0;
@@ -184,7 +208,9 @@ impl AhemTextMeasureData {
             .unwrap_or_else(|| match available_space.get_abs(inline_axis) {
                 AvailableSpace::MinContent => min_line_length as f32 * H_WIDTH,
                 AvailableSpace::MaxContent => max_line_length as f32 * H_WIDTH,
-                AvailableSpace::Definite(inline_size) => inline_size.min(max_line_length as f32 * H_WIDTH),
+                AvailableSpace::Definite(inline_size) => {
+                    inline_size.min(max_line_length as f32 * H_WIDTH)
+                }
             })
             .max(min_line_length as f32 * H_WIDTH);
         let block_size = known_dimensions.get_abs(block_axis).unwrap_or_else(|| {
@@ -205,8 +231,14 @@ impl AhemTextMeasureData {
         });
 
         match self.writing_mode {
-            WritingMode::Horizontal => Size { width: inline_size, height: block_size },
-            WritingMode::Vertical => Size { width: block_size, height: inline_size },
+            WritingMode::Horizontal => Size {
+                width: inline_size,
+                height: block_size,
+            },
+            WritingMode::Vertical => Size {
+                width: block_size,
+                height: inline_size,
+            },
         }
     }
 }

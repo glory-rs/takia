@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod root_constraints {
     use takia::prelude::{FromLength, FromPercent};
-    use takia::style_helpers::{length, TakiaMaxContent};
+    use takia::style_helpers::{TakiaMaxContent, length};
     use takia::{AvailableSpace, Rect, Size, Style, TakiaTree};
     use takia_test_helpers::new_test_tree;
 
@@ -90,10 +90,23 @@ mod root_constraints {
         let root = tree
             .new_with_children(
                 Style {
-                    size: Size { width: length(10.0), height: length(10.0) },
-                    padding: Rect { left: length(10.0), right: length(10.0), top: length(10.0), bottom: length(10.0) },
+                    size: Size {
+                        width: length(10.0),
+                        height: length(10.0),
+                    },
+                    padding: Rect {
+                        left: length(10.0),
+                        right: length(10.0),
+                        top: length(10.0),
+                        bottom: length(10.0),
+                    },
 
-                    border: Rect { left: length(10.0), right: length(10.0), top: length(10.0), bottom: length(10.0) },
+                    border: Rect {
+                        left: length(10.0),
+                        right: length(10.0),
+                        top: length(10.0),
+                        bottom: length(10.0),
+                    },
                     ..Default::default()
                 },
                 &[child],

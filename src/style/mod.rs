@@ -13,29 +13,30 @@ mod float;
 #[cfg(feature = "grid")]
 mod grid;
 
+use core::fmt::Debug;
+
 pub use self::alignment::{
-    AlignContent, AlignContentKeyword, AlignItems, AlignItemsKeyword, AlignSelf, AlignmentSafety, JustifyContent,
-    JustifyItems, JustifySelf,
+    AlignContent, AlignContentKeyword, AlignItems, AlignItemsKeyword, AlignSelf, AlignmentSafety,
+    JustifyContent, JustifyItems, JustifySelf,
 };
 pub use self::available_space::AvailableSpace;
-pub use self::compact_length::CompactLength;
-pub use self::dimension::{
-    Dimension, ExpandedDimension, ExpandedLengthPercentage, ExpandedLengthPercentageAuto, LengthPercentage,
-    LengthPercentageAuto,
-};
-use crate::sys::DefaultCheapStr;
-
 #[cfg(feature = "block_layout")]
 pub use self::block::{BlockContainerStyle, BlockItemStyle, TextAlign};
+pub use self::compact_length::CompactLength;
+pub use self::dimension::{
+    Dimension, ExpandedDimension, ExpandedLengthPercentage, ExpandedLengthPercentageAuto,
+    LengthPercentage, LengthPercentageAuto,
+};
 #[cfg(feature = "flexbox")]
 pub use self::flex::{FlexDirection, FlexWrap, FlexboxContainerStyle, FlexboxItemStyle};
 #[cfg(feature = "float_layout")]
 pub use self::float::{Clear, Float, FloatDirection};
 #[cfg(feature = "grid")]
 pub use self::grid::{
-    ExpandedMaxTrackSizingFunction, ExpandedMinTrackSizingFunction, GenericGridPlacement, GenericGridTemplateComponent,
-    GenericRepetition, GridAutoFlow, GridAutoTracks, GridContainerStyle, GridItemStyle, GridPlacement,
-    GridTemplateComponent, GridTemplateRepetition, GridTemplateTracks, MaxTrackSizingFunction, MinTrackSizingFunction,
+    ExpandedMaxTrackSizingFunction, ExpandedMinTrackSizingFunction, GenericGridPlacement,
+    GenericGridTemplateComponent, GenericRepetition, GridAutoFlow, GridAutoTracks,
+    GridContainerStyle, GridItemStyle, GridPlacement, GridTemplateComponent,
+    GridTemplateRepetition, GridTemplateTracks, MaxTrackSizingFunction, MinTrackSizingFunction,
     RepetitionCount, TrackSizingFunction,
 };
 #[cfg(feature = "grid")]
@@ -44,36 +45,49 @@ pub(crate) use self::grid::{GridAreaAxis, GridAreaEnd};
 pub use self::grid::{GridTemplateArea, GridTemplateAreas, NamedGridLine, TemplateLineNames};
 #[cfg(feature = "grid")]
 pub(crate) use self::grid::{NonNamedGridPlacement, OriginZeroGridPlacement};
-
-use crate::geometry::{Point, Rect, Size};
-use crate::style_helpers::TakiaAuto as _;
-use core::fmt::Debug;
-
 #[cfg(feature = "grid")]
 use crate::geometry::Line;
+use crate::geometry::{Point, Rect, Size};
 #[cfg(feature = "serde")]
 use crate::style_helpers;
+use crate::style_helpers::TakiaAuto as _;
+use crate::sys::{DefaultCheapStr, String};
 #[cfg(feature = "grid")]
 use crate::util::sys::GridTrackVec;
 
-use crate::sys::String;
-
-/// Trait that represents a cheaply clonable string. If you're unsure what to use here
+/// Trait that represents a cheaply cloneable string. If you're unsure what to use here
 /// consider `Arc<str>` or `string_cache::Atom`.
 pub trait CheapCloneStr:
-    AsRef<str> + for<'a> From<&'a str> + From<String> + PartialEq + Eq + Clone + Default + Debug + 'static
+    AsRef<str>
+    + for<'a> From<&'a str>
+    + From<String>
+    + PartialEq
+    + Eq
+    + Clone
+    + Default
+    + Debug
+    + 'static
 {
 }
 impl<T> CheapCloneStr for T where
-    T: AsRef<str> + for<'a> From<&'a str> + From<String> + PartialEq + Eq + Clone + Default + Debug + 'static
+    T: AsRef<str>
+        + for<'a> From<&'a str>
+        + From<String>
+        + PartialEq
+        + Eq
+        + Clone
+        + Default
+        + Debug
+        + 'static
 {
 }
 
 /// The core set of styles that are shared between all CSS layout nodes
 ///
-/// Note that all methods come with a default implementation which simply returns the default value for that style property
-/// but this is a just a convenience to save on boilerplate for styles that your implementation doesn't support. You will need
-/// to override the default implementation for each style property that your style type actually supports.
+/// Note that all methods come with a default implementation which simply returns the default value
+/// for that style property but this is a just a convenience to save on boilerplate for styles that
+/// your implementation doesn't support. You will need to override the default implementation for
+/// each style property that your style type actually supports.
 pub trait CoreStyle {
     /// The type of custom identifiers used to identify named grid lines and areas
     type CustomIdent: CheapCloneStr;
@@ -127,7 +141,8 @@ pub trait CoreStyle {
     fn overflow(&self) -> Point<Overflow> {
         Style::<Self::CustomIdent>::DEFAULT.overflow
     }
-    /// How much space (in points) should be reserved for the scrollbars of `Overflow::Scroll` and `Overflow::Auto` nodes.
+    /// How much space (in points) should be reserved for the scrollbars of `Overflow::Scroll` and
+    /// `Overflow::Auto` nodes.
     #[inline(always)]
     fn scrollbar_width(&self) -> f32 {
         0.0
@@ -144,22 +159,27 @@ pub trait CoreStyle {
     fn inset(&self) -> Rect<LengthPercentageAuto> {
         Style::<Self::CustomIdent>::DEFAULT.inset
     }
-    /// Which out-of-flow (`absolute`/`fixed`) descendants this node establishes the containing block for.
+    /// Which out-of-flow (`absolute`/`fixed`) descendants this node establishes the containing
+    /// block for.
     ///
     /// This is the single policy point for containing-block establishment: it decides both which
     /// out-of-flow boxes a node claims and lays out, and (for grid containers) whether the static
     /// position of an out-of-flow child is derived from its grid area.
     ///
-    /// The default matches plain CSS positioning: a node is the containing block for `absolute` boxes
-    /// when its own `position` is not `static`, and never for `fixed` boxes (which are claimed by the
-    /// root). Implementations may override this so that other style properties (such as `transform`,
-    /// `filter` or `will-change` in a full CSS implementation) establish a containing block.
+    /// The default matches plain CSS positioning: a node is the containing block for `absolute`
+    /// boxes when its own `position` is not `static`, and never for `fixed` boxes (which are
+    /// claimed by the root). Implementations may override this so that other style properties (such
+    /// as `transform`, `filter` or `will-change` in a full CSS implementation) establish a
+    /// containing block.
     #[inline(always)]
     fn is_containing_block(&self) -> ContainingBlockClaims {
-        ContainingBlockClaims { absolute: self.position().is_positioned(), fixed: false }
+        ContainingBlockClaims {
+            absolute: self.position().is_positioned(),
+            fixed: false,
+        }
     }
 
-    // Size properies
+    // Size properties
     /// Sets the initial size of the item
     #[inline(always)]
     fn size(&self) -> Size<Dimension> {
@@ -245,14 +265,16 @@ pub trait OofItemStyle: CoreStyle {
 
 /// Sets the layout used for the children of this node
 ///
-/// The default values depends on on which feature flags are enabled. The order of precedence is: Flex, Grid, Block, None.
+/// The default values depends on on which feature flags are enabled. The order of precedence is:
+/// Flex, Grid, Block, None.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Display {
     /// The children will follow the block layout algorithm
     #[cfg(feature = "block_layout")]
     Block,
-    /// The children will follow the block layout algorithm and establish a new block formatting context
+    /// The children will follow the block layout algorithm and establish a new block formatting
+    /// context
     #[cfg(feature = "block_layout")]
     FlowRoot,
     /// The children will follow the flexbox layout algorithm
@@ -275,11 +297,19 @@ impl Display {
     pub const DEFAULT: Display = Display::Grid;
 
     /// The default Display mode
-    #[cfg(all(feature = "block_layout", not(feature = "flexbox"), not(feature = "grid")))]
+    #[cfg(all(
+        feature = "block_layout",
+        not(feature = "flexbox"),
+        not(feature = "grid")
+    ))]
     pub const DEFAULT: Display = Display::Block;
 
     /// The default Display mode
-    #[cfg(all(not(feature = "flexbox"), not(feature = "grid"), not(feature = "block_layout")))]
+    #[cfg(all(
+        not(feature = "flexbox"),
+        not(feature = "grid"),
+        not(feature = "block_layout")
+    ))]
     pub const DEFAULT: Display = Display::None;
 }
 
@@ -318,8 +348,8 @@ impl core::fmt::Display for Display {
     }
 }
 
-/// An abstracted version of the CSS `display` property where any value other than "none" is represented by "normal"
-/// See: <https://www.w3.org/TR/css-display-3/#box-generation>
+/// An abstracted version of the CSS `display` property where any value other than "none" is
+/// represented by "normal" See: <https://www.w3.org/TR/css-display-3/#box-generation>
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum BoxGenerationMode {
@@ -356,23 +386,26 @@ pub enum Position {
     /// and they do not act as a containing block for absolutely positioned descendants.
     #[default]
     Static,
-    /// The item is laid out in normal flow, then the `inset` offset is applied as a correction factor.
-    /// Offsets do not affect the position of any other items.
+    /// The item is laid out in normal flow, then the `inset` offset is applied as a correction
+    /// factor. Offsets do not affect the position of any other items.
     /// Relatively positioned items act as a containing block for absolutely positioned descendants.
     Relative,
-    /// The item is taken out of normal flow and positioned relative to its closest positioned ancestor
-    /// (its containing block), if any. Otherwise, it is placed relative to the root.
+    /// The item is taken out of normal flow and positioned relative to its closest positioned
+    /// ancestor (its containing block), if any. Otherwise, it is placed relative to the root.
     /// No space is created for the item in the page layout, and its size will not be altered.
     ///
-    /// WARNING: to opt-out of layouting entirely, you must use [`Display::None`] instead on your [`Style`] object.
+    /// WARNING: to opt-out of layouting entirely, you must use [`Display::None`] instead on your
+    /// [`Style`] object.
     Absolute,
     /// The item is taken out of normal flow and positioned relative to the root (viewport),
-    /// unless an ancestor overrides containing-block behavior (e.g. via transforms in a full CSS implementation).
+    /// unless an ancestor overrides containing-block behavior (e.g. via transforms in a full CSS
+    /// implementation).
     Fixed,
-    /// The item is laid out in normal flow exactly like a statically positioned item: `inset` is *not* applied
-    /// as an offset (in CSS, sticky insets are scroll thresholds, which Takia has no knowledge of; applying the
-    /// sticky offset is the responsibility of the caller once it knows the scroll position).
-    /// Like `Relative`, a sticky item acts as a containing block for absolutely positioned descendants.
+    /// The item is laid out in normal flow exactly like a statically positioned item: `inset` is
+    /// *not* applied as an offset (in CSS, sticky insets are scroll thresholds, which Takia has no
+    /// knowledge of; applying the sticky offset is the responsibility of the caller once it knows
+    /// the scroll position). Like `Relative`, a sticky item acts as a containing block for
+    /// absolutely positioned descendants.
     Sticky,
 }
 
@@ -404,9 +437,15 @@ pub struct ContainingBlockClaims {
 
 impl ContainingBlockClaims {
     /// Claims nothing
-    pub const NONE: Self = Self { absolute: false, fixed: false };
+    pub const NONE: Self = Self {
+        absolute: false,
+        fixed: false,
+    };
     /// Claims every out-of-flow box (the initial containing block)
-    pub const ALL: Self = Self { absolute: true, fixed: true };
+    pub const ALL: Self = Self {
+        absolute: true,
+        fixed: true,
+    };
 
     /// Whether the node is the containing block for a box with the given `position`
     #[inline(always)]
@@ -428,10 +467,12 @@ crate::util::parse::impl_parse_for_keyword_enum!(Position,
     "sticky" => Sticky,
 );
 
-/// Specifies whether size styles for this node are assigned to the node's "content box" or "border box"
+/// Specifies whether size styles for this node are assigned to the node's "content box" or "border
+/// box"
 ///
 /// - The "content box" is the node's inner size excluding padding, border and margin
-/// - The "border box" is the node's outer size including padding and border (but still excluding margin)
+/// - The "border box" is the node's outer size including padding and border (but still excluding
+///   margin)
 ///
 /// This property modifies the application of the following styles:
 ///
@@ -444,10 +485,12 @@ crate::util::parse::impl_parse_for_keyword_enum!(Position,
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum BoxSizing {
-    /// Size styles such size, min_size, max_size specify the box's "border box" (the size excluding margin but including padding/border)
+    /// Size styles such size, min_size, max_size specify the box's "border box" (the size excluding
+    /// margin but including padding/border)
     #[default]
     BorderBox,
-    /// Size styles such size, min_size, max_size specify the box's "content box" (the size excluding padding/border/margin)
+    /// Size styles such size, min_size, max_size specify the box's "content box" (the size
+    /// excluding padding/border/margin)
     ContentBox,
 }
 
@@ -459,39 +502,46 @@ crate::util::parse::impl_parse_for_keyword_enum!(BoxSizing,
 
 /// How children overflowing their container should affect layout
 ///
-/// In CSS the primary effect of this property is to control whether contents of a parent container that overflow that container should
-/// be displayed anyway, be clipped, or trigger the container to become a scroll container. However it also has secondary effects on layout,
-/// the main ones being:
+/// In CSS the primary effect of this property is to control whether contents of a parent container
+/// that overflow that container should be displayed anyway, be clipped, or trigger the container to
+/// become a scroll container. However it also has secondary effects on layout, the main ones being:
 ///
-///   - The automatic minimum size Flexbox/CSS Grid items with non-`Visible` overflow is `0` rather than being content based
-///   - `Overflow::Scroll` nodes have space in the layout reserved for a scrollbar (width controlled by the `scrollbar_width` property)
+///   - The automatic minimum size Flexbox/CSS Grid items with non-`Visible` overflow is `0` rather
+///     than being content based
+///   - `Overflow::Scroll` nodes have space in the layout reserved for a scrollbar (width controlled
+///     by the `scrollbar_width` property)
 ///
-/// In Takia, we only implement the layout related secondary effects as we are not concerned with drawing/painting. The amount of space reserved for
-/// a scrollbar is controlled by the `scrollbar_width` property. If this is `0` then `Scroll` behaves identically to `Hidden`.
+/// In Takia, we only implement the layout related secondary effects as we are not concerned with
+/// drawing/painting. The amount of space reserved for a scrollbar is controlled by the
+/// `scrollbar_width` property. If this is `0` then `Scroll` behaves identically to `Hidden`.
 ///
 /// <https://developer.mozilla.org/en-US/docs/Web/CSS/overflow>
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Overflow {
-    /// The automatic minimum size of this node as a flexbox/grid item should be based on the size of its content.
-    /// Content that overflows this node *should* contribute to the scroll region of its parent.
+    /// The automatic minimum size of this node as a flexbox/grid item should be based on the size
+    /// of its content. Content that overflows this node *should* contribute to the scroll region of
+    /// its parent.
     #[default]
     Visible,
-    /// The automatic minimum size of this node as a flexbox/grid item should be based on the size of its content.
-    /// Content that overflows this node should *not* contribute to the scroll region of its parent.
+    /// The automatic minimum size of this node as a flexbox/grid item should be based on the size
+    /// of its content. Content that overflows this node should *not* contribute to the scroll
+    /// region of its parent.
     Clip,
     /// The automatic minimum size of this node as a flexbox/grid item should be `0`.
     /// Content that overflows this node should *not* contribute to the scroll region of its parent.
     Hidden,
-    /// The automatic minimum size of this node as a flexbox/grid item should be `0`. Additionally, space should be reserved
-    /// for a scrollbar. The amount of space reserved is controlled by the `scrollbar_width` property.
-    /// Content that overflows this node should *not* contribute to the scroll region of its parent.
+    /// The automatic minimum size of this node as a flexbox/grid item should be `0`. Additionally,
+    /// space should be reserved for a scrollbar. The amount of space reserved is controlled by the
+    /// `scrollbar_width` property. Content that overflows this node should *not* contribute to the
+    /// scroll region of its parent.
     Scroll,
 }
 
 impl Overflow {
-    /// Returns true for overflow modes that contain their contents (`Overflow::Hidden`, `Overflow::Scroll`, `Overflow::Auto`)
-    /// or else false for overflow modes that allow their contains to spill (`Overflow::Visible`).
+    /// Returns true for overflow modes that contain their contents (`Overflow::Hidden`,
+    /// `Overflow::Scroll`, `Overflow::Auto`) or else false for overflow modes that allow their
+    /// contains to spill (`Overflow::Visible`).
     #[inline(always)]
     pub fn is_scroll_container(self) -> bool {
         match self {
@@ -500,8 +550,8 @@ impl Overflow {
         }
     }
 
-    /// Returns `Some(0.0)` if the overflow mode would cause the automatic minimum size of a Flexbox or CSS Grid item
-    /// to be `0`. Else returns None.
+    /// Returns `Some(0.0)` if the overflow mode would cause the automatic minimum size of a Flexbox
+    /// or CSS Grid item to be `0`. Else returns None.
     #[inline(always)]
     pub(crate) fn maybe_into_automatic_min_size(self) -> Option<f32> {
         match self.is_scroll_container() {
@@ -614,7 +664,9 @@ impl core::ops::BitOrAssign for Contain {
 
 #[cfg(feature = "parse")]
 impl crate::util::parse::FromCss for Contain {
-    fn from_css<'i>(input: &mut crate::util::parse::Parser<'i>) -> crate::util::parse::CssParseResult<'i, Self> {
+    fn from_css<'i>(
+        input: &mut crate::util::parse::Parser<'i>,
+    ) -> crate::util::parse::CssParseResult<'i, Self> {
         /// Duplicate-detection bit for the ignored `style` keyword, which does not map to a
         /// `Contain` flag
         const STYLE_BIT: u8 = 1 << 6;
@@ -691,8 +743,9 @@ crate::util::parse::impl_parse_for_keyword_enum!(Direction,
 
 /// A typed representation of the CSS style information for a single node.
 ///
-/// The most important idea in flexbox is the notion of a "main" and "cross" axis, which are always perpendicular to each other.
-/// The orientation of these axes are controlled via the [`FlexDirection`] field of this struct.
+/// The most important idea in flexbox is the notion of a "main" and "cross" axis, which are always
+/// perpendicular to each other. The orientation of these axes are controlled via the
+/// [`FlexDirection`] field of this struct.
 ///
 /// This struct follows the [CSS equivalent](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Flexible_Box_Layout/Basic_Concepts_of_Flexbox) directly;
 /// information about the behavior on the web should transfer directly.
@@ -707,13 +760,14 @@ crate::util::parse::impl_parse_for_keyword_enum!(Direction,
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Style<S: CheapCloneStr = DefaultCheapStr> {
-    /// This is a dummy field which is necessary to make Takia compile with the `grid` feature disabled
-    /// It should always be set to `core::marker::PhantomData`.
+    /// This is a dummy field which is necessary to make Takia compile with the `grid` feature
+    /// disabled It should always be set to `core::marker::PhantomData`.
     pub dummy: core::marker::PhantomData<S>,
     /// What layout strategy should be used?
     pub display: Display,
     /// Whether a child is display:table or not. This affects children of block layouts.
-    /// This should really be part of `Display`, but it is currently seperate because table layout isn't implemented
+    /// This should really be part of `Display`, but it is currently separate because table layout
+    /// isn't implemented
     pub item_is_table: bool,
     /// Is it a replaced element like an image or video? Implies `is_compressible_replaced`.
     /// <https://html.spec.whatwg.org/multipage/rendering.html#replaced-elements>
@@ -729,7 +783,8 @@ pub struct Style<S: CheapCloneStr = DefaultCheapStr> {
     // Overflow properties
     /// How children overflowing their container should affect layout
     pub overflow: Point<Overflow>,
-    /// How much space (in points) should be reserved for the scrollbars of `Overflow::Scroll` and `Overflow::Auto` nodes.
+    /// How much space (in points) should be reserved for the scrollbars of `Overflow::Scroll` and
+    /// `Overflow::Auto` nodes.
     pub scrollbar_width: f32,
     /// The layout-affecting parts of the CSS `contain` property
     pub contain: Contain,
@@ -834,7 +889,7 @@ pub struct Style<S: CheapCloneStr = DefaultCheapStr> {
     #[cfg(feature = "flexbox")]
     pub flex_shrink: f32,
 
-    // Grid container properies
+    // Grid container properties
     /// Defines the track sizing functions (heights) of the grid rows
     #[cfg(feature = "grid")]
     pub grid_template_rows: GridTrackVec<GridTemplateComponent<S>>,
@@ -881,7 +936,10 @@ impl<S: CheapCloneStr> Style<S> {
         item_is_compressible_replaced: false,
         box_sizing: BoxSizing::BorderBox,
         direction: Direction::Ltr,
-        overflow: Point { x: Overflow::Visible, y: Overflow::Visible },
+        overflow: Point {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        },
         scrollbar_width: 0.0,
         contain: Contain::NONE,
         #[cfg(feature = "float_layout")]
@@ -944,9 +1002,15 @@ impl<S: CheapCloneStr> Style<S> {
         #[cfg(feature = "grid")]
         grid_auto_flow: GridAutoFlow::Row,
         #[cfg(feature = "grid")]
-        grid_row: Line { start: GridPlacement::<S>::Auto, end: GridPlacement::<S>::Auto },
+        grid_row: Line {
+            start: GridPlacement::<S>::Auto,
+            end: GridPlacement::<S>::Auto,
+        },
         #[cfg(feature = "grid")]
-        grid_column: Line { start: GridPlacement::<S>::Auto, end: GridPlacement::<S>::Auto },
+        grid_column: Line {
+            start: GridPlacement::<S>::Auto,
+            end: GridPlacement::<S>::Auto,
+        },
     };
 }
 
@@ -1392,7 +1456,9 @@ impl<S: CheapCloneStr> GridContainerStyle for Style<S> {
     type TemplateTrackList<'a>
         = core::iter::Map<
         core::slice::Iter<'a, GridTemplateComponent<S>>,
-        fn(&'a GridTemplateComponent<S>) -> GenericGridTemplateComponent<S, &'a GridTemplateRepetition<S>>,
+        fn(
+            &'a GridTemplateComponent<S>,
+        ) -> GenericGridTemplateComponent<S, &'a GridTemplateRepetition<S>>,
     >
     where
         Self: 'a;
@@ -1404,7 +1470,10 @@ impl<S: CheapCloneStr> GridContainerStyle for Style<S> {
 
     #[cfg(feature = "grid")]
     type TemplateLineNames<'a>
-        = core::iter::Map<core::slice::Iter<'a, GridTrackVec<S>>, fn(&GridTrackVec<S>) -> core::slice::Iter<'_, S>>
+        = core::iter::Map<
+        core::slice::Iter<'a, GridTrackVec<S>>,
+        fn(&GridTrackVec<S>) -> core::slice::Iter<'_, S>,
+    >
     where
         Self: 'a;
     #[cfg(feature = "grid")]
@@ -1419,7 +1488,11 @@ impl<S: CheapCloneStr> GridContainerStyle for Style<S> {
     }
     #[inline(always)]
     fn grid_template_columns(&self) -> Option<Self::TemplateTrackList<'_>> {
-        Some(self.grid_template_columns.iter().map(|c| c.as_component_ref()))
+        Some(
+            self.grid_template_columns
+                .iter()
+                .map(|c| c.as_component_ref()),
+        )
     }
     #[inline(always)]
     fn grid_auto_rows(&self) -> Self::AutoTrackList<'_> {
@@ -1457,29 +1530,45 @@ impl<S: CheapCloneStr> GridContainerStyle for Style<S> {
     #[inline(always)]
     #[cfg(feature = "grid")]
     fn grid_template_areas(&self) -> Option<Self::GridTemplateAreas<'_>> {
-        self.grid_template_areas.as_ref().map(|template| template.areas.iter().cloned())
+        self.grid_template_areas
+            .as_ref()
+            .map(|template| template.areas.iter().cloned())
     }
     #[inline(always)]
     #[cfg(feature = "grid")]
     fn grid_template_area_row_count(&self) -> u16 {
-        self.grid_template_areas.as_ref().map(|template| template.row_count).unwrap_or(0)
+        self.grid_template_areas
+            .as_ref()
+            .map(|template| template.row_count)
+            .unwrap_or(0)
     }
     #[inline(always)]
     #[cfg(feature = "grid")]
     fn grid_template_area_column_count(&self) -> u16 {
-        self.grid_template_areas.as_ref().map(|template| template.column_count).unwrap_or(0)
+        self.grid_template_areas
+            .as_ref()
+            .map(|template| template.column_count)
+            .unwrap_or(0)
     }
 
     #[inline(always)]
     #[cfg(feature = "grid")]
     fn grid_template_column_names(&self) -> Option<Self::TemplateLineNames<'_>> {
-        Some(self.grid_template_column_names.iter().map(|names| names.iter()))
+        Some(
+            self.grid_template_column_names
+                .iter()
+                .map(|names| names.iter()),
+        )
     }
 
     #[inline(always)]
     #[cfg(feature = "grid")]
     fn grid_template_row_names(&self) -> Option<Self::TemplateLineNames<'_>> {
-        Some(self.grid_template_row_names.iter().map(|names| names.iter()))
+        Some(
+            self.grid_template_row_names
+                .iter()
+                .map(|names| names.iter()),
+        )
     }
 }
 
@@ -1624,8 +1713,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::Style;
+    use crate::geometry::*;
+    use crate::style_helpers::TakiaAuto as _;
     use crate::sys::DefaultCheapStr;
-    use crate::{geometry::*, style_helpers::TakiaAuto as _};
 
     #[test]
     fn defaults_match() {
@@ -1698,9 +1788,15 @@ mod tests {
             #[cfg(feature = "grid")]
             grid_auto_flow: Default::default(),
             #[cfg(feature = "grid")]
-            grid_row: Line { start: GridPlacement::Auto, end: GridPlacement::Auto },
+            grid_row: Line {
+                start: GridPlacement::Auto,
+                end: GridPlacement::Auto,
+            },
             #[cfg(feature = "grid")]
-            grid_column: Line { start: GridPlacement::Auto, end: GridPlacement::Auto },
+            grid_column: Line {
+                start: GridPlacement::Auto,
+                end: GridPlacement::Auto,
+            },
         };
 
         assert_eq!(Style::DEFAULT, Style::<DefaultCheapStr>::default());
@@ -1723,7 +1819,10 @@ mod tests {
         assert_eq!(parse("paint"), Contain::PAINT);
         assert_eq!(parse("layout paint"), Contain::LAYOUT | Contain::PAINT);
         assert_eq!(parse("paint layout"), Contain::LAYOUT | Contain::PAINT);
-        assert_eq!(parse("layout paint style"), Contain::LAYOUT | Contain::PAINT);
+        assert_eq!(
+            parse("layout paint style"),
+            Contain::LAYOUT | Contain::PAINT
+        );
         assert_eq!(parse("Paint LAYOUT"), Contain::LAYOUT | Contain::PAINT);
         assert!("paint paint".parse::<Contain>().is_err());
 
@@ -1736,8 +1835,9 @@ mod tests {
         assert!("layout content".parse::<Contain>().is_err());
     }
 
-    // NOTE: Please feel free the update the sizes in this test as required. This test is here to prevent unintentional size changes
-    // and to serve as accurate up-to-date documentation on the sizes.
+    // NOTE: Please feel free the update the sizes in this test as required. This test is here to
+    // prevent unintentional size changes and to serve as accurate up-to-date documentation on the
+    // sizes.
     #[test]
     fn style_sizes() {
         use super::*;

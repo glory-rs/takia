@@ -19,11 +19,7 @@ fn verify(grow: bool) {
                 tree.disable_rounding();
                 let main = if row { 300.0 } else { 200.0 };
                 let base = if grow {
-                    if row {
-                        50.0
-                    } else {
-                        30.0
-                    }
+                    if row { 50.0 } else { 30.0 }
                 } else if row {
                     250.0
                 } else {
@@ -39,7 +35,10 @@ fn verify(grow: bool) {
                                 width: length(if row { base } else { 20.0 }),
                                 height: length(if row { 20.0 } else { base }),
                             },
-                            min_size: Size { width: length(0.0), height: length(0.0) },
+                            min_size: Size {
+                                width: length(0.0),
+                                height: length(0.0),
+                            },
                             margin: Rect {
                                 left: length(margin),
                                 right: length(margin),
@@ -56,9 +55,19 @@ fn verify(grow: bool) {
                 let root = tree
                     .new_with_children(
                         Style {
-                            flex_direction: if row { FlexDirection::Row } else { FlexDirection::Column },
-                            size: Size { width: length(300.0), height: length(200.0) },
-                            gap: Size { width: length(gap), height: length(gap) },
+                            flex_direction: if row {
+                                FlexDirection::Row
+                            } else {
+                                FlexDirection::Column
+                            },
+                            size: Size {
+                                width: length(300.0),
+                                height: length(200.0),
+                            },
+                            gap: Size {
+                                width: length(gap),
+                                height: length(gap),
+                            },
                             ..Style::default()
                         },
                         &children,
@@ -66,11 +75,21 @@ fn verify(grow: bool) {
                     .unwrap();
                 tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
                 let sum: f32 = factors.iter().sum();
-                let free = main - factors.len() as f32 * (base + 2.0 * margin) - (factors.len() - 1) as f32 * gap;
+                let free = main
+                    - factors.len() as f32 * (base + 2.0 * margin)
+                    - (factors.len() - 1) as f32 * gap;
                 for (&id, &factor) in children.iter().zip(*factors) {
-                    let delta = if sum == 0.0 { 0.0 } else { free * sum.min(1.0) * factor / sum };
+                    let delta = if sum == 0.0 {
+                        0.0
+                    } else {
+                        free * sum.min(1.0) * factor / sum
+                    };
                     let layout = tree.layout(id).unwrap();
-                    let actual = if row { layout.size.width } else { layout.size.height };
+                    let actual = if row {
+                        layout.size.width
+                    } else {
+                        layout.size.height
+                    };
                     assert!(
                         (actual - base - delta).abs() < 0.02,
                         "grow={grow} row={row} gap={gap} factors={factors:?}: actual={actual}, expected={}",

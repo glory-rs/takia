@@ -6,13 +6,25 @@ use takia::prelude::*;
 fn main() -> Result<(), takia::TakiaError> {
     let mut takia: TakiaTree<()> = TakiaTree::new();
 
-    let child_style = Style { size: Size { width: length(20.0), height: length(20.0) }, ..Default::default() };
+    let child_style = Style {
+        size: Size {
+            width: length(20.0),
+            height: length(20.0),
+        },
+        ..Default::default()
+    };
     let child0 = takia.new_leaf(child_style.clone())?;
     let child1 = takia.new_leaf(child_style.clone())?;
     let child2 = takia.new_leaf(child_style.clone())?;
 
     let root = takia.new_with_children(
-        Style { gap: Size { width: length(10.0), height: zero() }, ..Default::default() },
+        Style {
+            gap: Size {
+                width: length(10.0),
+                height: zero(),
+            },
+            ..Default::default()
+        },
         &[child0, child1, child2],
     )?;
 

@@ -1,11 +1,11 @@
 //! Percentage track sizing functions resolve against the grid container's size. When that size is
-//! indefinite they are treated as auto while computing the container's size and then resolved against
-//! that size. This must happen regardless of whether the available space is definite (e.g. a
-//! shrink-to-fit grid container).
+//! indefinite they are treated as auto while computing the container's size and then resolved
+//! against that size. This must happen regardless of whether the available space is definite (e.g.
+//! a shrink-to-fit grid container).
 #[cfg(feature = "grid")]
 mod grid_percentage_rerun {
     use takia::prelude::*;
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext, WritingMode};
+    use takia_test_helpers::{TestNodeContext, WritingMode, new_test_tree, test_measure_function};
 
     /// Returns (container width, item width)
     fn layout_fit_content_percent_column(available_width: AvailableSpace) -> (f32, f32) {
@@ -13,7 +13,10 @@ mod grid_percentage_rerun {
         let item = tree
             .new_leaf_with_context(
                 Style::default(),
-                TestNodeContext::ahem_text("HH\u{200b}HH\u{200b}HH".to_string(), WritingMode::Horizontal),
+                TestNodeContext::ahem_text(
+                    "HH\u{200b}HH\u{200b}HH".to_string(),
+                    WritingMode::Horizontal,
+                ),
             )
             .unwrap();
         let root = tree
@@ -29,21 +32,33 @@ mod grid_percentage_rerun {
             .unwrap();
         tree.compute_layout_with_measure(
             root,
-            Size { width: available_width, height: AvailableSpace::MaxContent },
+            Size {
+                width: available_width,
+                height: AvailableSpace::MaxContent,
+            },
             test_measure_function,
         )
         .unwrap();
-        (tree.layout(root).unwrap().size.width, tree.layout(item).unwrap().size.width)
+        (
+            tree.layout(root).unwrap().size.width,
+            tree.layout(item).unwrap().size.width,
+        )
     }
 
     #[test]
     fn fit_content_percentage_indefinite_container_max_content_available_space() {
-        assert_eq!(layout_fit_content_percent_column(AvailableSpace::MaxContent), (60.0, 30.0));
+        assert_eq!(
+            layout_fit_content_percent_column(AvailableSpace::MaxContent),
+            (60.0, 30.0)
+        );
     }
 
     #[test]
     fn fit_content_percentage_indefinite_container_definite_available_space() {
-        assert_eq!(layout_fit_content_percent_column(AvailableSpace::Definite(200.0)), (60.0, 30.0));
+        assert_eq!(
+            layout_fit_content_percent_column(AvailableSpace::Definite(200.0)),
+            (60.0, 30.0)
+        );
     }
 
     /// Returns (container height, row 1 height, row 2 height, row 3 height) for a grid with
@@ -52,8 +67,14 @@ mod grid_percentage_rerun {
     fn layout_percent_row_shrinkwrap(available_height: AvailableSpace) -> (f32, f32, f32, f32) {
         let mut tree: TakiaTree<()> = TakiaTree::new();
         let item = |tree: &mut TakiaTree<()>, height: f32| {
-            tree.new_leaf(Style { size: Size { width: length(20.0), height: length(height) }, ..Default::default() })
-                .unwrap()
+            tree.new_leaf(Style {
+                size: Size {
+                    width: length(20.0),
+                    height: length(height),
+                },
+                ..Default::default()
+            })
+            .unwrap()
         };
         let a = item(&mut tree, 20.0);
         let b = item(&mut tree, 60.0);
@@ -69,21 +90,34 @@ mod grid_percentage_rerun {
                 &[a, b, c],
             )
             .unwrap();
-        tree.compute_layout(root, Size { width: AvailableSpace::Definite(200.0), height: available_height }).unwrap();
+        tree.compute_layout(
+            root,
+            Size {
+                width: AvailableSpace::Definite(200.0),
+                height: available_height,
+            },
+        )
+        .unwrap();
         let total = tree.layout(root).unwrap().size.height;
         let y = |node| tree.layout(node).unwrap().location.y;
         (total, y(b), y(c) - y(b), total - y(c))
     }
 
-    /// Percentage rows must be re-resolved against the container's (first pass) height even when column sizing
-    /// is not re-run. The auto rows then stretch to fill the remaining space.
+    /// Percentage rows must be re-resolved against the container's (first pass) height even when
+    /// column sizing is not re-run. The auto rows then stretch to fill the remaining space.
     #[test]
     fn percentage_rows_indefinite_container_max_content_available_space() {
-        assert_eq!(layout_percent_row_shrinkwrap(AvailableSpace::MaxContent), (100.0, 40.0, 20.0, 40.0));
+        assert_eq!(
+            layout_percent_row_shrinkwrap(AvailableSpace::MaxContent),
+            (100.0, 40.0, 20.0, 40.0)
+        );
     }
 
     #[test]
     fn percentage_rows_indefinite_container_definite_available_space() {
-        assert_eq!(layout_percent_row_shrinkwrap(AvailableSpace::Definite(500.0)), (100.0, 40.0, 20.0, 40.0));
+        assert_eq!(
+            layout_percent_row_shrinkwrap(AvailableSpace::Definite(500.0)),
+            (100.0, 40.0, 20.0, 40.0)
+        );
     }
 }

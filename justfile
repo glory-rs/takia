@@ -18,4 +18,4 @@ clippy:
   cargo +nightly clippy --workspace
 
 fmt:
-  cargo fmt --all
+  cargo +nightly fmt --all

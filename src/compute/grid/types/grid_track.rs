@@ -1,9 +1,7 @@
 //! Contains GridTrack used to represent a single grid track (row/column) during layout
-use crate::{
-    prelude::TakiaZero,
-    style::{LengthPercentage, MaxTrackSizingFunction, MinTrackSizingFunction},
-    util::sys::f32_min,
-};
+use crate::prelude::TakiaZero;
+use crate::style::{LengthPercentage, MaxTrackSizingFunction, MinTrackSizingFunction};
+use crate::util::sys::f32_min;
 
 /// Whether a GridTrack represents an actual track or a gutter.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -20,11 +18,13 @@ pub(in super::super) enum GridTrackKind {
 #[derive(Debug, Clone)]
 pub(in super::super) struct GridTrack {
     #[allow(dead_code)] // Used in tests + may be useful in future
-    /// Whether the track is a full track, a gutter, or a placeholder that has not yet been initialised
+    /// Whether the track is a full track, a gutter, or a placeholder that has not yet been
+    /// initialised
     pub kind: GridTrackKind,
 
-    /// Whether the track is a collapsed track/gutter. Collapsed tracks are effectively treated as if
-    /// they don't exist for the purposes of grid sizing. Gutters between collapsed tracks are also collapsed.
+    /// Whether the track is a collapsed track/gutter. Collapsed tracks are effectively treated as
+    /// if they don't exist for the purposes of grid sizing. Gutters between collapsed tracks are
+    /// also collapsed.
     pub is_collapsed: bool,
 
     /// The minimum track sizing function of the track
@@ -47,7 +47,8 @@ pub(in super::super) struct GridTrack {
     /// estimate for the available space in the opposite axis when content sizing items
     pub content_alignment_adjustment: f32,
 
-    /// A temporary scratch value when "distributing space" to avoid clobbering planned increase variable
+    /// A temporary scratch value when "distributing space" to avoid clobbering planned increase
+    /// variable
     pub item_incurred_increase: f32,
     /// A temporary scratch value when "distributing space" to avoid clobbering the main variable
     pub base_size_planned_increase: f32,
@@ -57,8 +58,9 @@ pub(in super::super) struct GridTrack {
     /// See: https://www.w3.org/TR/css3-grid-layout/#infinitely-growable
     pub infinitely_growable: bool,
 
-    /// The resolved `fit-content()` limit of the max track sizing function (infinity if it is not `fit-content()`
-    /// or the limit cannot be resolved). Resolved once per track sizing pass by `resolve_fit_content_limit`.
+    /// The resolved `fit-content()` limit of the max track sizing function (infinity if it is not
+    /// `fit-content()` or the limit cannot be resolved). Resolved once per track sizing pass by
+    /// `resolve_fit_content_limit`.
     pub fit_content_limit: f32,
 }
 
@@ -91,7 +93,11 @@ impl GridTrack {
         min_track_sizing_function: MinTrackSizingFunction,
         max_track_sizing_function: MaxTrackSizingFunction,
     ) -> GridTrack {
-        Self::new_with_kind(GridTrackKind::Track, min_track_sizing_function, max_track_sizing_function)
+        Self::new_with_kind(
+            GridTrackKind::Track,
+            min_track_sizing_function,
+            max_track_sizing_function,
+        )
     }
 
     /// Create a new GridTrack representing a gutter
@@ -121,18 +127,20 @@ impl GridTrack {
     #[inline(always)]
     /// Returns true if the track is flexible (has a Flex MaxTrackSizingFunction), else false.
     pub fn uses_percentage(&self) -> bool {
-        self.min_track_sizing_function.uses_percentage() || self.max_track_sizing_function.uses_percentage()
+        self.min_track_sizing_function.uses_percentage()
+            || self.max_track_sizing_function.uses_percentage()
     }
 
     #[inline(always)]
     /// Returns true if the track has an intrinsic min and or max sizing function
     pub fn has_intrinsic_sizing_function(&self) -> bool {
-        self.min_track_sizing_function.is_intrinsic() || self.max_track_sizing_function.is_intrinsic()
+        self.min_track_sizing_function.is_intrinsic()
+            || self.max_track_sizing_function.is_intrinsic()
     }
 
-    /// Cache the `fit-content()` limit of the max track sizing function (if any), resolved against the
-    /// container's inner size in this axis. Percentage and calc() limits resolve to infinity if that size is
-    /// indefinite, as do tracks which are not `fit-content()`.
+    /// Cache the `fit-content()` limit of the max track sizing function (if any), resolved against
+    /// the container's inner size in this axis. Percentage and calc() limits resolve to infinity if
+    /// that size is indefinite, as do tracks which are not `fit-content()`.
     #[inline]
     pub fn resolve_fit_content_limit(
         &mut self,
@@ -146,7 +154,8 @@ impl GridTrack {
     }
 
     #[inline(always)]
-    /// Returns the resolved `fit-content()` limit of the track (infinity if the track is not `fit-content()`)
+    /// Returns the resolved `fit-content()` limit of the track (infinity if the track is not
+    /// `fit-content()`)
     pub fn fit_content_limit(&self) -> f32 {
         self.fit_content_limit
     }

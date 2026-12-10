@@ -5,19 +5,28 @@
 //! (<https://www.w3.org/TR/CSS22/visudet.html#block-replaced-width>).
 #[cfg(test)]
 mod block_replaced {
-    use takia::prelude::*;
     use takia::TakiaTree;
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia::prelude::*;
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     // A 142x20 badge-like image (height = width * 20/142)
     const BADGE: TestNodeContext = TestNodeContext::aspect_ratio(142.0, 20.0 / 142.0);
 
     fn block_container(width: f32) -> Style {
-        Style { display: Display::Block, size: Size { width: length(width), height: auto() }, ..Default::default() }
+        Style {
+            display: Display::Block,
+            size: Size {
+                width: length(width),
+                height: auto(),
+            },
+            ..Default::default()
+        }
     }
 
     fn layout(takia: &mut TakiaTree<TestNodeContext>, root: NodeId) {
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
     }
 
     #[test]
@@ -25,11 +34,17 @@ mod block_replaced {
         let mut takia = new_test_tree();
         let child = takia
             .new_leaf_with_context(
-                Style { display: Display::Block, item_is_replaced: true, ..Default::default() },
+                Style {
+                    display: Display::Block,
+                    item_is_replaced: true,
+                    ..Default::default()
+                },
                 BADGE,
             )
             .unwrap();
-        let root = takia.new_with_children(block_container(600.0), &[child]).unwrap();
+        let root = takia
+            .new_with_children(block_container(600.0), &[child])
+            .unwrap();
         layout(&mut takia, root);
 
         let child_layout = takia.layout(child).unwrap();
@@ -40,9 +55,18 @@ mod block_replaced {
     #[test]
     fn non_replaced_child_is_stretch_sized() {
         let mut takia = new_test_tree();
-        let child =
-            takia.new_leaf_with_context(Style { display: Display::Block, ..Default::default() }, BADGE).unwrap();
-        let root = takia.new_with_children(block_container(600.0), &[child]).unwrap();
+        let child = takia
+            .new_leaf_with_context(
+                Style {
+                    display: Display::Block,
+                    ..Default::default()
+                },
+                BADGE,
+            )
+            .unwrap();
+        let root = takia
+            .new_with_children(block_container(600.0), &[child])
+            .unwrap();
         layout(&mut takia, root);
 
         assert_eq!(takia.layout(child).unwrap().size.width, 600.0);
@@ -56,13 +80,18 @@ mod block_replaced {
                 Style {
                     display: Display::Block,
                     item_is_replaced: true,
-                    size: Size { width: length(300.0), height: length(50.0) },
+                    size: Size {
+                        width: length(300.0),
+                        height: length(50.0),
+                    },
                     ..Default::default()
                 },
                 BADGE,
             )
             .unwrap();
-        let root = takia.new_with_children(block_container(600.0), &[child]).unwrap();
+        let root = takia
+            .new_with_children(block_container(600.0), &[child])
+            .unwrap();
         layout(&mut takia, root);
 
         let child_layout = takia.layout(child).unwrap();
@@ -78,13 +107,18 @@ mod block_replaced {
                 Style {
                     display: Display::Block,
                     item_is_replaced: true,
-                    max_size: Size { width: percent(1.0), height: auto() },
+                    max_size: Size {
+                        width: percent(1.0),
+                        height: auto(),
+                    },
                     ..Default::default()
                 },
                 BADGE,
             )
             .unwrap();
-        let root = takia.new_with_children(block_container(100.0), &[child]).unwrap();
+        let root = takia
+            .new_with_children(block_container(100.0), &[child])
+            .unwrap();
         layout(&mut takia, root);
 
         let child_layout = takia.layout(child).unwrap();
@@ -99,13 +133,20 @@ mod block_replaced {
                 Style {
                     display: Display::Block,
                     item_is_replaced: true,
-                    margin: Rect { left: auto(), right: auto(), top: zero(), bottom: zero() },
+                    margin: Rect {
+                        left: auto(),
+                        right: auto(),
+                        top: zero(),
+                        bottom: zero(),
+                    },
                     ..Default::default()
                 },
                 BADGE,
             )
             .unwrap();
-        let root = takia.new_with_children(block_container(600.0), &[child]).unwrap();
+        let root = takia
+            .new_with_children(block_container(600.0), &[child])
+            .unwrap();
         layout(&mut takia, root);
 
         let child_layout = takia.layout(child).unwrap();
@@ -117,20 +158,29 @@ mod block_replaced {
     // <https://drafts.csswg.org/css-sizing-3/#replaced-percentage-min-contribution>
     const SQUARE: TestNodeContext = TestNodeContext::aspect_ratio(8.0, 1.0);
 
-    /// A `float: left` shrink-to-fit wrapper around an image, inside a block container of `container_width`.
-    /// Returns the widths of the wrapper and of the image.
+    /// A `float: left` shrink-to-fit wrapper around an image, inside a block container of
+    /// `container_width`. Returns the widths of the wrapper and of the image.
     fn shrink_to_fit_wrapper_around_image(container_width: f32, image_style: Style) -> (f32, f32) {
         let mut taffy = new_test_tree();
         let image = taffy.new_leaf_with_context(image_style, SQUARE).unwrap();
         let wrapper = taffy
             .new_with_children(
-                Style { display: Display::Block, float: takia::Float::Left, ..Default::default() },
+                Style {
+                    display: Display::Block,
+                    float: takia::Float::Left,
+                    ..Default::default()
+                },
                 &[image],
             )
             .unwrap();
-        let root = taffy.new_with_children(block_container(container_width), &[wrapper]).unwrap();
+        let root = taffy
+            .new_with_children(block_container(container_width), &[wrapper])
+            .unwrap();
         layout(&mut taffy, root);
-        (taffy.layout(wrapper).unwrap().size.width, taffy.layout(image).unwrap().size.width)
+        (
+            taffy.layout(wrapper).unwrap().size.width,
+            taffy.layout(image).unwrap().size.width,
+        )
     }
 
     #[test]
@@ -140,7 +190,10 @@ mod block_replaced {
             Style {
                 display: Display::Block,
                 item_is_replaced: true,
-                size: Size { width: percent(1.0), height: auto() },
+                size: Size {
+                    width: percent(1.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
         );
@@ -155,7 +208,10 @@ mod block_replaced {
             Style {
                 display: Display::Block,
                 item_is_replaced: true,
-                max_size: Size { width: percent(1.0), height: auto() },
+                max_size: Size {
+                    width: percent(1.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
         );
@@ -170,7 +226,10 @@ mod block_replaced {
             Style {
                 display: Display::Block,
                 item_is_replaced: true,
-                size: Size { width: percent(1.0), height: auto() },
+                size: Size {
+                    width: percent(1.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
         );
@@ -186,15 +245,33 @@ mod block_replaced {
                 Style {
                     display: Display::Block,
                     item_is_replaced: true,
-                    size: Size { width: percent(1.0), height: auto() },
-                    padding: Rect { left: length(1.0), right: length(1.0), top: zero(), bottom: zero() },
+                    size: Size {
+                        width: percent(1.0),
+                        height: auto(),
+                    },
+                    padding: Rect {
+                        left: length(1.0),
+                        right: length(1.0),
+                        top: zero(),
+                        bottom: zero(),
+                    },
                     ..Default::default()
                 },
                 SQUARE,
             )
             .unwrap();
-        let root = taffy.new_with_children(Style { display: Display::Block, ..Default::default() }, &[image]).unwrap();
-        taffy.compute_layout_with_measure(root, Size::MIN_CONTENT, test_measure_function).unwrap();
+        let root = taffy
+            .new_with_children(
+                Style {
+                    display: Display::Block,
+                    ..Default::default()
+                },
+                &[image],
+            )
+            .unwrap();
+        taffy
+            .compute_layout_with_measure(root, Size::MIN_CONTENT, test_measure_function)
+            .unwrap();
         assert_eq!(taffy.layout(root).unwrap().size.width, 2.0);
     }
 }

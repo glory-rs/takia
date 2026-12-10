@@ -8,14 +8,29 @@ mod position_variants {
         let child = takia
             .new_leaf(Style {
                 position,
-                size: Size { width: length(10.0), height: length(10.0) },
-                inset: Rect { left: length(5.0), right: auto(), top: length(7.0), bottom: auto() },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
+                inset: Rect {
+                    left: length(5.0),
+                    right: auto(),
+                    top: length(7.0),
+                    bottom: auto(),
+                },
                 ..Default::default()
             })
             .unwrap();
         let root = takia
             .new_with_children(
-                Style { display, size: Size { width: length(100.0), height: length(100.0) }, ..Default::default() },
+                Style {
+                    display,
+                    size: Size {
+                        width: length(100.0),
+                        height: length(100.0),
+                    },
+                    ..Default::default()
+                },
                 &[child],
             )
             .unwrap();
@@ -29,10 +44,18 @@ mod position_variants {
             for position in [Position::Static, Position::Sticky] {
                 let (takia, child) = leaf_with_inset(position, display);
                 let layout = takia.layout(child).unwrap();
-                assert_eq!(layout.location, Point { x: 0.0, y: 0.0 }, "{position:?} in {display:?}");
+                assert_eq!(
+                    layout.location,
+                    Point { x: 0.0, y: 0.0 },
+                    "{position:?} in {display:?}"
+                );
             }
             let (takia, child) = leaf_with_inset(Position::Relative, display);
-            assert_eq!(takia.layout(child).unwrap().location, Point { x: 5.0, y: 7.0 }, "Relative in {display:?}");
+            assert_eq!(
+                takia.layout(child).unwrap().location,
+                Point { x: 5.0, y: 7.0 },
+                "Relative in {display:?}"
+            );
         }
     }
 

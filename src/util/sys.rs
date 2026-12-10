@@ -1,12 +1,11 @@
 //! Allocator-flexible data types
 
 // When std is enabled, prefer those types
-#[cfg(feature = "std")]
-pub(crate) use self::std::*;
-
 // Otherwise, use the types from the alloc crate
 #[cfg(not(feature = "std"))]
 pub(crate) use self::alloc::*;
+#[cfg(feature = "std")]
+pub(crate) use self::std::*;
 
 /// For when `std` is enabled
 #[cfg(feature = "std")]
@@ -16,7 +15,8 @@ mod std {
     /// The default type for representing strings in Takia styles
     pub(crate) type DefaultCheapStr = String;
     /// A map
-    pub(crate) type Map<K, V> = std::collections::HashMap<K, V, std::collections::hash_map::RandomState>;
+    pub(crate) type Map<K, V> =
+        std::collections::HashMap<K, V, std::collections::hash_map::RandomState>;
     /// An allocation-backend agnostic vector type
     pub(crate) type Vec<A> = std::vec::Vec<A>;
     /// An allocation-backend agnostic boxed pointer type
@@ -27,7 +27,8 @@ mod std {
     /// A vector of grid tracks
     pub(crate) type GridTrackVec<A> = std::vec::Vec<A>;
 
-    /// Creates a new vector with the capacity for the specified number of items before it must be resized
+    /// Creates a new vector with the capacity for the specified number of items before it must be
+    /// resized
     #[must_use]
     pub(crate) fn new_vec_with_capacity<A>(capacity: usize) -> Vec<A> {
         Vec::with_capacity(capacity)
@@ -95,7 +96,8 @@ mod alloc {
     /// A vector of grid tracks
     pub(crate) type GridTrackVec<A> = alloc::vec::Vec<A>;
 
-    /// Creates a new vector with the capacity for the specified number of items before it must be resized
+    /// Creates a new vector with the capacity for the specified number of items before it must be
+    /// resized
     #[must_use]
     pub(crate) fn new_vec_with_capacity<A>(capacity: usize) -> Vec<A> {
         Vec::with_capacity(capacity)
@@ -107,14 +109,12 @@ mod alloc {
         Vec::new()
     }
 
-    /// Rounds to the nearest whole number
-    pub(crate) use super::polyfill::round;
-
     /// Rounds up to the nearest whole number
     pub(crate) use super::polyfill::ceil;
-
     /// Rounds down to the nearest whole number
     pub(crate) use super::polyfill::floor;
+    /// Rounds to the nearest whole number
+    pub(crate) use super::polyfill::round;
 
     /// Returns the largest of two f32 values
     #[inline(always)]
@@ -136,11 +136,7 @@ mod polyfill {
     #[must_use]
     #[inline(always)]
     fn fract(value: f32) -> f32 {
-        if value == 0.0 {
-            0.0
-        } else {
-            value % 1.0
-        }
+        if value == 0.0 { 0.0 } else { value % 1.0 }
     }
 
     #[must_use]
@@ -150,11 +146,7 @@ mod polyfill {
         if f.is_nan() || f == 0.0 {
             value
         } else if value > 0.0 {
-            if f < 0.5 {
-                value - f
-            } else {
-                value - f + 1.0
-            }
+            if f < 0.5 { value - f } else { value - f + 1.0 }
         } else if -f < 0.5 {
             value - f
         } else {

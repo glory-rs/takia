@@ -1,9 +1,9 @@
 use rand::distr::uniform::SampleRange;
 use rand::{Rng, RngExt};
 use rand_chacha::ChaCha8Rng;
+use takia::TakiaTree;
 use takia::style::Style as TakiaStyle;
 use takia::tree::NodeId as TakiaNodeId;
-use takia::TakiaTree;
 
 use super::{BuildTree, BuildTreeExt, GenStyle};
 
@@ -23,13 +23,30 @@ impl<R: Rng, G: GenStyle<TakiaStyle>> BuildTree<R, G> for TakiaTreeBuilder<R, G>
 
     fn with_rng(mut rng: R, mut style_generator: G) -> Self {
         let mut tree = TakiaTree::new();
-        let root = tree.new_leaf(style_generator.create_root_style(&mut rng)).unwrap();
-        TakiaTreeBuilder { rng, style_generator, tree, root, nodes: vec![root] }
+        let root = tree
+            .new_leaf(style_generator.create_root_style(&mut rng))
+            .unwrap();
+        TakiaTreeBuilder {
+            rng,
+            style_generator,
+            tree,
+            root,
+            nodes: vec![root],
+        }
     }
 
-    fn compute_layout_inner(&mut self, available_width: Option<f32>, available_height: Option<f32>) {
-        let available_space = takia::geometry::Size { width: available_width.into(), height: available_height.into() };
-        self.tree.compute_layout(self.root, available_space).unwrap();
+    fn compute_layout_inner(
+        &mut self,
+        available_width: Option<f32>,
+        available_height: Option<f32>,
+    ) {
+        let available_space = takia::geometry::Size {
+            width: available_width.into(),
+            height: available_height.into(),
+        };
+        self.tree
+            .compute_layout(self.root, available_space)
+            .unwrap();
     }
 
     fn mark_all_dirty(&mut self) {

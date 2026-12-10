@@ -17,7 +17,9 @@ mod baseline {
         context: Option<&mut BaselineContext>,
         _style: &Style,
     ) -> LayoutOutput {
-        let Some(context) = context else { return LayoutOutput::DEFAULT };
+        let Some(context) = context else {
+            return LayoutOutput::DEFAULT;
+        };
         LayoutOutput::from_sizes_and_baselines(
             context.size,
             takia::ScrollableOverflow::ZERO,
@@ -36,7 +38,13 @@ mod baseline {
         let child_a = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 50.0, height: 50.0 }, baseline_y: Some(40.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 50.0,
+                        height: 50.0,
+                    },
+                    baseline_y: Some(40.0),
+                },
             )
             .unwrap();
 
@@ -44,7 +52,13 @@ mod baseline {
         let child_b = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 30.0, height: 30.0 }, baseline_y: Some(20.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 30.0,
+                        height: 30.0,
+                    },
+                    baseline_y: Some(20.0),
+                },
             )
             .unwrap();
 
@@ -54,14 +68,19 @@ mod baseline {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::BASELINE,
-                    size: Size { width: length(200.0), height: length(100.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child_a, child_b],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function)
+            .unwrap();
 
         let layout_a = takia.layout(child_a).unwrap();
         let layout_b = takia.layout(child_b).unwrap();
@@ -88,11 +107,23 @@ mod baseline {
             .new_leaf_with_context(
                 Style {
                     display: Display::Block,
-                    overflow: Point { x: Overflow::Hidden, y: Overflow::Hidden },
-                    size: Size { width: length(30.0), height: length(30.0) },
+                    overflow: Point {
+                        x: Overflow::Hidden,
+                        y: Overflow::Hidden,
+                    },
+                    size: Size {
+                        width: length(30.0),
+                        height: length(30.0),
+                    },
                     ..Default::default()
                 },
-                BaselineContext { size: Size { width: 30.0, height: 30.0 }, baseline_y: None },
+                BaselineContext {
+                    size: Size {
+                        width: 30.0,
+                        height: 30.0,
+                    },
+                    baseline_y: None,
+                },
             )
             .unwrap();
 
@@ -102,8 +133,16 @@ mod baseline {
             .new_with_children(
                 Style {
                     display: Display::Block,
-                    size: Size { width: length(40.0), height: auto() },
-                    padding: Rect { left: zero(), right: zero(), top: zero(), bottom: length(20.0) },
+                    size: Size {
+                        width: length(40.0),
+                        height: auto(),
+                    },
+                    padding: Rect {
+                        left: zero(),
+                        right: zero(),
+                        top: zero(),
+                        bottom: length(20.0),
+                    },
                     ..Default::default()
                 },
                 &[scroll_child],
@@ -114,7 +153,13 @@ mod baseline {
         let item_b = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 40.0, height: 80.0 }, baseline_y: Some(10.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 40.0,
+                        height: 80.0,
+                    },
+                    baseline_y: Some(10.0),
+                },
             )
             .unwrap();
 
@@ -124,14 +169,19 @@ mod baseline {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::BASELINE,
-                    size: Size { width: length(200.0), height: length(120.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(120.0),
+                    },
                     ..Default::default()
                 },
                 &[item_a, item_b],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function)
+            .unwrap();
 
         // Item A's baseline is synthesized at the scroll container's bottom border edge (30),
         // not at item A's own bottom edge (50). Item A sets the max baseline, so it sits at
@@ -151,10 +201,19 @@ mod baseline {
             .new_leaf_with_context(
                 Style {
                     display: Display::Block,
-                    size: Size { width: length(30.0), height: length(30.0) },
+                    size: Size {
+                        width: length(30.0),
+                        height: length(30.0),
+                    },
                     ..Default::default()
                 },
-                BaselineContext { size: Size { width: 30.0, height: 30.0 }, baseline_y: None },
+                BaselineContext {
+                    size: Size {
+                        width: 30.0,
+                        height: 30.0,
+                    },
+                    baseline_y: None,
+                },
             )
             .unwrap();
 
@@ -162,8 +221,16 @@ mod baseline {
             .new_with_children(
                 Style {
                     display: Display::Block,
-                    size: Size { width: length(40.0), height: auto() },
-                    padding: Rect { left: zero(), right: zero(), top: zero(), bottom: length(20.0) },
+                    size: Size {
+                        width: length(40.0),
+                        height: auto(),
+                    },
+                    padding: Rect {
+                        left: zero(),
+                        right: zero(),
+                        top: zero(),
+                        bottom: length(20.0),
+                    },
                     ..Default::default()
                 },
                 &[plain_child],
@@ -174,7 +241,13 @@ mod baseline {
         let item_b = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 40.0, height: 80.0 }, baseline_y: Some(10.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 40.0,
+                        height: 80.0,
+                    },
+                    baseline_y: Some(10.0),
+                },
             )
             .unwrap();
 
@@ -184,14 +257,19 @@ mod baseline {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::BASELINE,
-                    size: Size { width: length(200.0), height: length(120.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(120.0),
+                    },
                     ..Default::default()
                 },
                 &[item_a, item_b],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function)
+            .unwrap();
 
         // Item A has no baseline, so the flexbox algorithm synthesizes one at its border-box
         // bottom edge (50). Item B is shifted down by (50 - 10) = 40px.
@@ -210,8 +288,17 @@ mod baseline {
         // Content with a baseline 48px from the top, inside a 30px tall scroll container
         let content = takia
             .new_leaf_with_context(
-                Style { display: Display::Block, ..Default::default() },
-                BaselineContext { size: Size { width: 30.0, height: 60.0 }, baseline_y: Some(48.0) },
+                Style {
+                    display: Display::Block,
+                    ..Default::default()
+                },
+                BaselineContext {
+                    size: Size {
+                        width: 30.0,
+                        height: 60.0,
+                    },
+                    baseline_y: Some(48.0),
+                },
             )
             .unwrap();
 
@@ -219,8 +306,14 @@ mod baseline {
             .new_with_children(
                 Style {
                     display: Display::Block,
-                    overflow: Point { x: Overflow::Hidden, y: Overflow::Hidden },
-                    size: Size { width: length(30.0), height: length(30.0) },
+                    overflow: Point {
+                        x: Overflow::Hidden,
+                        y: Overflow::Hidden,
+                    },
+                    size: Size {
+                        width: length(30.0),
+                        height: length(30.0),
+                    },
                     ..Default::default()
                 },
                 &[content],
@@ -231,8 +324,16 @@ mod baseline {
             .new_with_children(
                 Style {
                     display: Display::Block,
-                    size: Size { width: length(40.0), height: auto() },
-                    padding: Rect { left: zero(), right: zero(), top: zero(), bottom: length(20.0) },
+                    size: Size {
+                        width: length(40.0),
+                        height: auto(),
+                    },
+                    padding: Rect {
+                        left: zero(),
+                        right: zero(),
+                        top: zero(),
+                        bottom: length(20.0),
+                    },
                     ..Default::default()
                 },
                 &[scroll_child],
@@ -243,7 +344,13 @@ mod baseline {
         let item_b = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 40.0, height: 80.0 }, baseline_y: Some(10.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 40.0,
+                        height: 80.0,
+                    },
+                    baseline_y: Some(10.0),
+                },
             )
             .unwrap();
 
@@ -253,14 +360,19 @@ mod baseline {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::BASELINE,
-                    size: Size { width: length(200.0), height: length(120.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(120.0),
+                    },
                     ..Default::default()
                 },
                 &[item_a, item_b],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function)
+            .unwrap();
 
         // The content baseline (48) is clamped to the scroll container's border-box height (30).
         // Item A's baseline is 30, so item B is shifted down by (30 - 10) = 20px.
@@ -277,13 +389,25 @@ mod baseline {
         let child_a = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 50.0, height: 50.0 }, baseline_y: Some(40.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 50.0,
+                        height: 50.0,
+                    },
+                    baseline_y: Some(40.0),
+                },
             )
             .unwrap();
         let child_b = takia
             .new_leaf_with_context(
                 Style::default(),
-                BaselineContext { size: Size { width: 30.0, height: 30.0 }, baseline_y: Some(20.0) },
+                BaselineContext {
+                    size: Size {
+                        width: 30.0,
+                        height: 30.0,
+                    },
+                    baseline_y: Some(20.0),
+                },
             )
             .unwrap();
 
@@ -293,14 +417,19 @@ mod baseline {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::FLEX_START,
-                    size: Size { width: length(200.0), height: length(100.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[child_a, child_b],
             )
             .unwrap();
 
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, baseline_measure_function)
+            .unwrap();
 
         assert_eq!(takia.layout(child_a).unwrap().location.y, 0.0);
         assert_eq!(takia.layout(child_b).unwrap().location.y, 0.0);

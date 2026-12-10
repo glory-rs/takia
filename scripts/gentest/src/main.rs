@@ -37,12 +37,23 @@ async fn main() {
     let mut fixtures: Vec<_> = WalkDir::new(fixtures_root.clone())
         .into_iter()
         .filter_map(|a| a.ok())
-        .filter(|f| !f.path().components().any(|c| c.as_os_str() == OsStr::new("_scratch")))
+        .filter(|f| {
+            !f.path()
+                .components()
+                .any(|c| c.as_os_str() == OsStr::new("_scratch"))
+        })
         .filter(|f| !f.file_name().to_string_lossy().starts_with('x')) // ignore tests beginning with x
-        .filter(|f| f.path().is_file() && f.path().extension().map(|p| p == "html").unwrap_or(false))
+        .filter(|f| {
+            f.path().is_file() && f.path().extension().map(|p| p == "html").unwrap_or(false)
+        })
         .map(|f| {
             let fixture_path = f.path().to_path_buf();
-            let name = fixture_path.file_stem().unwrap().to_str().unwrap().to_string();
+            let name = fixture_path
+                .file_stem()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
             (name, fixture_path)
         })
         .collect();
@@ -74,20 +85,44 @@ async fn main() {
         .flat_map(|(name, fixture_path, description)| {
             debug!("generating test contents for {}", name);
 
-            let border_box_ltr_test =
-                generate_test(format!("{name}__border_box_ltr"), &description["borderBoxLtrData"]);
-            let content_box_ltr_test =
-                generate_test(format!("{name}__content_box_ltr"), &description["contentBoxLtrData"]);
-            let border_box_rtl_test =
-                generate_test(format!("{name}__border_box_rtl"), &description["borderBoxRtlData"]);
-            let content_box_rtl_test =
-                generate_test(format!("{name}__content_box_rtl"), &description["contentBoxRtlData"]);
+            let border_box_ltr_test = generate_test(
+                format!("{name}__border_box_ltr"),
+                &description["borderBoxLtrData"],
+            );
+            let content_box_ltr_test = generate_test(
+                format!("{name}__content_box_ltr"),
+                &description["contentBoxLtrData"],
+            );
+            let border_box_rtl_test = generate_test(
+                format!("{name}__border_box_rtl"),
+                &description["borderBoxRtlData"],
+            );
+            let content_box_rtl_test = generate_test(
+                format!("{name}__content_box_rtl"),
+                &description["contentBoxRtlData"],
+            );
 
             [
-                (format!("{name}__border_box_ltr"), fixture_path, border_box_ltr_test),
-                (format!("{name}__content_box_ltr"), fixture_path, content_box_ltr_test),
-                (format!("{name}__border_box_rtl"), fixture_path, border_box_rtl_test),
-                (format!("{name}__content_box_rtl"), fixture_path, content_box_rtl_test),
+                (
+                    format!("{name}__border_box_ltr"),
+                    fixture_path,
+                    border_box_ltr_test,
+                ),
+                (
+                    format!("{name}__content_box_ltr"),
+                    fixture_path,
+                    content_box_ltr_test,
+                ),
+                (
+                    format!("{name}__border_box_rtl"),
+                    fixture_path,
+                    border_box_rtl_test,
+                ),
+                (
+                    format!("{name}__content_box_rtl"),
+                    fixture_path,
+                    content_box_rtl_test,
+                ),
             ]
         })
         .collect();
@@ -98,7 +133,11 @@ async fn main() {
     let _ = fs::remove_dir_all(&xml_base_path);
     fs::create_dir(&xml_base_path).unwrap();
 
-    let mut mod_file = OpenOptions::new().create(true).append(true).open(xml_base_path.join("mod.rs")).unwrap();
+    let mut mod_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(xml_base_path.join("mod.rs"))
+        .unwrap();
     writeln!(&mut mod_file, "//! Generated XML tests").unwrap();
     writeln!(&mut mod_file, "#![allow(non_snake_case)]").unwrap();
 
@@ -106,7 +145,11 @@ async fn main() {
 
     for (name, fixture_path, test_body) in test_descs {
         // Create test directory if it doesn't exist
-        let test_path_stripped = fixture_path.parent().unwrap().strip_prefix(&fixtures_root).unwrap();
+        let test_path_stripped = fixture_path
+            .parent()
+            .unwrap()
+            .strip_prefix(&fixtures_root)
+            .unwrap();
         let test_path = xml_base_path.join(test_path_stripped);
         if !test_path.exists() {
             fs::create_dir(&test_path).unwrap();
@@ -153,7 +196,11 @@ async fn main() {
 
     info!("formatting the source directory");
     // The tests have already been written at this point, so a formatting failure is not fatal
-    match Command::new("cargo").arg("fmt").current_dir(repo_root).status() {
+    match Command::new("cargo")
+        .arg("fmt")
+        .current_dir(repo_root)
+        .status()
+    {
         Ok(status) if !status.success() => warn!("`cargo fmt` failed ({status})"),
         Err(err) => warn!("could not run `cargo fmt`: {err}"),
         Ok(_) => {}
@@ -164,7 +211,10 @@ async fn main() {
 /// The child gets a pipe rather than gentest's own stdout/stderr handles, so processes
 /// that outlive gentest cannot hold gentest's output open; the thread simply stops
 /// (and is torn down when the process exits) once the stream ends.
-fn forward_output(mut reader: impl std::io::Read + Send + 'static, mut writer: impl std::io::Write + Send + 'static) {
+fn forward_output(
+    mut reader: impl std::io::Read + Send + 'static,
+    mut writer: impl std::io::Write + Send + 'static,
+) {
     std::thread::spawn(move || {
         let _ = std::io::copy(&mut reader, &mut writer);
     });
@@ -198,7 +248,8 @@ impl WebDriver {
         // Rather than a fixed port, use a free port chosen by the OS. This prevents us from
         // interfering with (or being confused by) any other WebDriver server on the machine,
         // including a ChromeDriver left behind by a previous run of this script.
-        let port = free_port().map_err(|err| format!("could not find a free port for ChromeDriver: {err}"))?;
+        let port = free_port()
+            .map_err(|err| format!("could not find a free port for ChromeDriver: {err}"))?;
 
         info!("starting webdriver instance on port {port}");
         // Pipe chromedriver's output and forward it manually rather than letting it inherit
@@ -210,12 +261,22 @@ impl WebDriver {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|err| format!("could not start ChromeDriver ({}): {err}", chromedriver_path.display()))?;
+            .map_err(|err| {
+                format!(
+                    "could not start ChromeDriver ({}): {err}",
+                    chromedriver_path.display()
+                )
+            })?;
         forward_output(process.stdout.take().unwrap(), std::io::stdout());
         forward_output(process.stderr.take().unwrap(), std::io::stderr());
 
-        let profile_dir = std::env::temp_dir().join(format!("takia-gentest-{}", std::process::id()));
-        let mut webdriver = WebDriver { process, url: format!("http://127.0.0.1:{port}"), profile_dir };
+        let profile_dir =
+            std::env::temp_dir().join(format!("takia-gentest-{}", std::process::id()));
+        let mut webdriver = WebDriver {
+            process,
+            url: format!("http://127.0.0.1:{port}"),
+            profile_dir,
+        };
         webdriver.wait_until_listening(port)?;
         Ok(webdriver)
     }
@@ -231,8 +292,14 @@ impl WebDriver {
             // Detect ChromeDriver failing to start (e.g. because the port is already in use)
             // rather than waiting for it to accept a connection that will never come.
             match self.process.try_wait() {
-                Ok(Some(status)) => return Err(format!("ChromeDriver exited during startup ({status})")),
-                Err(err) => return Err(format!("could not determine whether ChromeDriver is running: {err}")),
+                Ok(Some(status)) => {
+                    return Err(format!("ChromeDriver exited during startup ({status})"));
+                }
+                Err(err) => {
+                    return Err(format!(
+                        "could not determine whether ChromeDriver is running: {err}"
+                    ));
+                }
                 Ok(None) => {}
             }
 
@@ -277,8 +344,12 @@ impl WebDriver {
 
         // Bound how long the browser itself will spend on a single navigation or script, so that a
         // problematic test fixture results in an error rather than a hang.
-        let timeouts = TimeoutConfiguration::new(Some(TIMEOUT), Some(TIMEOUT), Some(Duration::ZERO));
-        client.update_timeouts(timeouts).await.map_err(|err| format!("could not set WebDriver timeouts: {err}"))?;
+        let timeouts =
+            TimeoutConfiguration::new(Some(TIMEOUT), Some(TIMEOUT), Some(Duration::ZERO));
+        client
+            .update_timeouts(timeouts)
+            .await
+            .map_err(|err| format!("could not set WebDriver timeouts: {err}"))?;
 
         Ok(client)
     }
@@ -290,8 +361,12 @@ impl WebDriver {
         // ChromeDriver is killed, so log loudly if this fails.
         match timeout(TIMEOUT, client.close()).await {
             Ok(Ok(())) => {}
-            Ok(Err(err)) => warn!("could not close the webdriver session (the browser may still be running): {err}"),
-            Err(_) => warn!("closing the webdriver session timed out (the browser may still be running)"),
+            Ok(Err(err)) => warn!(
+                "could not close the webdriver session (the browser may still be running): {err}"
+            ),
+            Err(_) => {
+                warn!("closing the webdriver session timed out (the browser may still be running)")
+            }
         }
     }
 
@@ -323,7 +398,10 @@ impl WebDriver {
         // A browser that has stopped responding is not shut down by ChromeDriver, and would
         // otherwise be left behind as an orphan process holding on to a lot of memory.
         // The `--` is required because the pattern itself starts with dashes.
-        let killed = Command::new("pkill").args(["-9", "-f", "--"]).arg(&pattern).status();
+        let killed = Command::new("pkill")
+            .args(["-9", "-f", "--"])
+            .arg(&pattern)
+            .status();
         if matches!(killed, Ok(status) if status.success()) {
             warn!("killed browser processes that did not shut down cleanly");
         }
@@ -365,7 +443,9 @@ impl WebDriver {
         // browser running as an orphan process.
         #[cfg(unix)]
         {
-            let _ = Command::new("kill").arg(self.process.id().to_string()).status();
+            let _ = Command::new("kill")
+                .arg(self.process.id().to_string())
+                .status();
             let start = Instant::now();
             while start.elapsed() < TIMEOUT {
                 if matches!(self.process.try_wait(), Ok(Some(_))) {
@@ -394,7 +474,11 @@ fn wait_for_exit(pattern: &str, patience: Duration) -> bool {
     let start = Instant::now();
     loop {
         // The `--` is required because the patterns used here start with dashes
-        let running = Command::new("pgrep").args(["-f", "--"]).arg(pattern).stdout(Stdio::null()).status();
+        let running = Command::new("pgrep")
+            .args(["-f", "--"])
+            .arg(pattern)
+            .stdout(Stdio::null())
+            .status();
         if !matches!(running, Ok(status) if status.success()) {
             return true;
         }
@@ -410,7 +494,9 @@ fn free_port() -> std::io::Result<u16> {
     // The port is free when the listener is dropped at the end of this function. This is racy in
     // theory, but in practice the port is bound again immediately, and ChromeDriver failing to
     // bind it is detected and reported.
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?.port())
+    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
+        .local_addr()?
+        .port())
 }
 
 /// Collect the layout of every test fixture from the browser
@@ -434,10 +520,18 @@ async fn collect_test_descs(
 /// The width of the terminal in characters, defaulting to 80 if it cannot be determined
 fn terminal_width() -> usize {
     let from_tput = || {
-        let output = Command::new("tput").arg("cols").stderr(Stdio::null()).output().ok()?;
+        let output = Command::new("tput")
+            .arg("cols")
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
         String::from_utf8_lossy(&output.stdout).trim().parse().ok()
     };
-    std::env::var("COLUMNS").ok().and_then(|columns| columns.parse().ok()).or_else(from_tput).unwrap_or(80)
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|columns| columns.parse().ok())
+        .or_else(from_tput)
+        .unwrap_or(80)
 }
 
 /// Reports the progress of a long running sequence of steps
@@ -453,7 +547,11 @@ struct Progress {
 
 impl Progress {
     fn new(total: usize) -> Self {
-        Progress { total, in_place: std::io::stderr().is_terminal(), terminal_width: terminal_width() }
+        Progress {
+            total,
+            in_place: std::io::stderr().is_terminal(),
+            terminal_width: terminal_width(),
+        }
     }
 
     /// Report that the (zero-based) step `index`, described by `label`, is about to start
@@ -462,7 +560,10 @@ impl Progress {
         if self.in_place {
             // A line that is exactly as wide as the terminal already wraps, hence the -1
             let width = self.terminal_width.saturating_sub(1);
-            let line: String = format!("[{count}/{total}] {label}").chars().take(width).collect();
+            let line: String = format!("[{count}/{total}] {label}")
+                .chars()
+                .take(width)
+                .collect();
             // `\r` moves back to the start of the line and `\x1b[K` clears the rest of it
             eprint!("\r\x1b[K{line}");
             let _ = std::io::stderr().flush();
@@ -484,15 +585,22 @@ impl Progress {
 async fn asserts_non_zero_width_scrollbars(client: &Client) -> Result<(), String> {
     // Load minimal test page defined in the string
     const TEST_PAGE: &str = r#"data:text/html;charset=utf-8,<html><style>::-webkit-scrollbar{ width: 15px; height: 15px; }</style><body><div style="overflow:scroll" /></body></html>"#;
-    client.goto(TEST_PAGE).await.map_err(|err| format!("could not load the scrollbar test page: {err}"))?;
+    client
+        .goto(TEST_PAGE)
+        .await
+        .map_err(|err| format!("could not load the scrollbar test page: {err}"))?;
 
     // Determine the width of the scrollbar
     let scrollbar_width = client
-        .execute("return document.body.firstChild.clientWidth - document.body.firstChild.offsetWidth;", vec![])
+        .execute(
+            "return document.body.firstChild.clientWidth - document.body.firstChild.offsetWidth;",
+            vec![],
+        )
         .await
         .map_err(|err| format!("could not determine the width of scrollbars: {err}"))?;
-    let scrollbar_width =
-        scrollbar_width.as_f64().ok_or_else(|| format!("unexpected scrollbar width: {scrollbar_width}"))?;
+    let scrollbar_width = scrollbar_width
+        .as_f64()
+        .ok_or_else(|| format!("unexpected scrollbar width: {scrollbar_width}"))?;
 
     if scrollbar_width == 0.0 {
         return Err(concat!(
@@ -515,7 +623,12 @@ async fn test_root_element(
     // rather than waiting forever. A fixture normally takes a few milliseconds.
     timeout(TIMEOUT, client.goto(&url))
         .await
-        .map_err(|_| format!("timed out loading the test fixture {name} ({})", fixture_path.display()))?
+        .map_err(|_| {
+            format!(
+                "timed out loading the test fixture {name} ({})",
+                fixture_path.display()
+            )
+        })?
         .map_err(|err| format!("could not load the test fixture {name}: {err}"))?;
 
     // Navigation can occasionally return before the document is fully loaded, in which case the
@@ -528,7 +641,9 @@ async fn test_root_element(
     timeout(TIMEOUT, client.execute_async(AWAIT_LOAD, vec![]))
         .await
         .map_err(|_| format!("timed out waiting for the test fixture {name} to finish loading"))?
-        .map_err(|err| format!("could not wait for the test fixture {name} to finish loading: {err}"))?;
+        .map_err(|err| {
+            format!("could not wait for the test fixture {name} to finish loading: {err}")
+        })?;
 
     // Retry a few times as a backstop in case anything is still not ready
     let mut attempts = 0;
@@ -546,18 +661,22 @@ async fn test_root_element(
             Err(err) => return Err(format!("getTestData() failed for {name}: {err}")),
         }
     };
-    let description_string =
-        description.as_str().ok_or_else(|| format!("unexpected test data for {name}: {description}"))?;
-    let description =
-        serde_json::from_str(description_string).map_err(|err| format!("invalid test data for {name}: {err}"))?;
+    let description_string = description
+        .as_str()
+        .ok_or_else(|| format!("unexpected test data for {name}: {description}"))?;
+    let description = serde_json::from_str(description_string)
+        .map_err(|err| format!("invalid test data for {name}: {err}"))?;
     Ok((name.to_string(), fixture_path.to_path_buf(), description))
 }
 
 fn generate_test(name: impl AsRef<str>, description: &Value) -> String {
     let use_rounding = description["useRounding"].as_bool().unwrap();
 
-    let mut w =
-        XmlWriter::new(Options { use_single_quote: false, indent: Indent::Spaces(2), attributes_indent: Indent::None });
+    let mut w = XmlWriter::new(Options {
+        use_single_quote: false,
+        indent: Indent::Spaces(2),
+        attributes_indent: Indent::None,
+    });
     w.start_element("test");
     w.write_attribute("name", name.as_ref());
     w.write_attribute("use-rounding", &use_rounding);
@@ -584,7 +703,11 @@ fn generate_test(name: impl AsRef<str>, description: &Value) -> String {
 }
 
 fn generate_assertions(w: &mut XmlWriter, node: &Value, use_rounding: bool) {
-    let layout = if use_rounding { &node["smartRoundedLayout"] } else { &node["unroundedLayout"] };
+    let layout = if use_rounding {
+        &node["smartRoundedLayout"]
+    } else {
+        &node["unroundedLayout"]
+    };
 
     let read_f32 = |s: &str| layout[s].as_f64().unwrap() as f32;
     let read_naive_f32 = |s: &str| node["naivelyRoundedLayout"][s].as_f64().unwrap() as f32;
@@ -597,7 +720,8 @@ fn generate_assertions(w: &mut XmlWriter, node: &Value, use_rounding: bool) {
             _ => false,
         }
     }
-    let is_scroll_container = is_scrollable(&node["style"]["overflowX"]) || is_scrollable(&node["style"]["overflowY"]);
+    let is_scroll_container =
+        is_scrollable(&node["style"]["overflowX"]) || is_scrollable(&node["style"]["overflowY"]);
 
     w.start_element("node");
 
@@ -652,22 +776,54 @@ fn generate_node(w: &mut XmlWriter, node: &Value) {
     }
 
     maybe_write(w, "display", get_str_attr(&style["display"], None));
-    maybe_write(w, "box-sizing", get_str_attr(&style["boxSizing"], Some("border-box")));
+    maybe_write(
+        w,
+        "box-sizing",
+        get_str_attr(&style["boxSizing"], Some("border-box")),
+    );
     maybe_write(w, "direction", get_str_attr(&style["direction"], None));
     maybe_write(w, "writing-mode", get_str_attr(&style["writingMode"], None));
-    maybe_write(w, "position", get_str_attr(&style["position"], Some("static")));
+    maybe_write(
+        w,
+        "position",
+        get_str_attr(&style["position"], Some("static")),
+    );
     maybe_write(w, "float", get_str_attr(&style["cssFloat"], None));
     maybe_write(w, "clear", get_str_attr(&style["clear"], None));
-    maybe_write(w, "flex-direction", get_str_attr(&style["flexDirection"], Some("row")));
-    maybe_write(w, "flex-wrap", get_str_attr(&style["flexWrap"], Some("nowrap")));
-    maybe_write(w, "flex-line-count", get_num_attr(&style["flexLineCount"], Some(1.0)));
-    maybe_write(w, "overflow-x", get_str_attr(&style["overflowX"], Some("visible")));
-    maybe_write(w, "overflow-y", get_str_attr(&style["overflowY"], Some("visible")));
+    maybe_write(
+        w,
+        "flex-direction",
+        get_str_attr(&style["flexDirection"], Some("row")),
+    );
+    maybe_write(
+        w,
+        "flex-wrap",
+        get_str_attr(&style["flexWrap"], Some("nowrap")),
+    );
+    maybe_write(
+        w,
+        "flex-line-count",
+        get_num_attr(&style["flexLineCount"], Some(1.0)),
+    );
+    maybe_write(
+        w,
+        "overflow-x",
+        get_str_attr(&style["overflowX"], Some("visible")),
+    );
+    maybe_write(
+        w,
+        "overflow-y",
+        get_str_attr(&style["overflowY"], Some("visible")),
+    );
 
     let overflow_x = get_str_attr(&style["overflowX"], Some("visible"));
     let overflow_y = get_str_attr(&style["overflowY"], Some("visible"));
     if overflow_x.is_some() || overflow_y.is_some() {
-        maybe_write(w, "scrollbar-width", get_num_attr(&style["scrollbarWidth"], None));
+        maybe_write(
+            w,
+            "scrollbar-width",
+            get_num_attr(&style["scrollbarWidth"], None),
+        );
     }
 
     maybe_write(w, "contain", get_str_attr(&style["contain"], Some("none")));
@@ -675,21 +831,65 @@ fn generate_node(w: &mut XmlWriter, node: &Value) {
     maybe_write(w, "text-align", get_str_attr(&style["textAlign"], None));
     maybe_write(w, "align-items", get_str_attr(&style["alignItems"], None));
     maybe_write(w, "align-self", get_str_attr(&style["alignSelf"], None));
-    maybe_write(w, "justify-items", get_str_attr(&style["justifyItems"], None));
+    maybe_write(
+        w,
+        "justify-items",
+        get_str_attr(&style["justifyItems"], None),
+    );
     maybe_write(w, "justify-self", get_str_attr(&style["justifySelf"], None));
-    maybe_write(w, "align-content", get_str_attr(&style["alignContent"], None));
-    maybe_write(w, "justify-content", get_str_attr(&style["justifyContent"], None));
+    maybe_write(
+        w,
+        "align-content",
+        get_str_attr(&style["alignContent"], None),
+    );
+    maybe_write(
+        w,
+        "justify-content",
+        get_str_attr(&style["justifyContent"], None),
+    );
 
     maybe_write(w, "flex-grow", get_num_attr(&style["flexGrow"], Some(0.0)));
-    maybe_write(w, "flex-shrink", get_num_attr(&style["flexShrink"], Some(1.0)));
-    maybe_write(w, "flex-basis", get_dim_attr(&style["flexBasis"], Some("auto")));
+    maybe_write(
+        w,
+        "flex-shrink",
+        get_num_attr(&style["flexShrink"], Some(1.0)),
+    );
+    maybe_write(
+        w,
+        "flex-basis",
+        get_dim_attr(&style["flexBasis"], Some("auto")),
+    );
 
-    maybe_write(w, "width", get_dim_attr(&style["size"]["width"], Some("auto")));
-    maybe_write(w, "height", get_dim_attr(&style["size"]["height"], Some("auto")));
-    maybe_write(w, "min-width", get_dim_attr(&style["minSize"]["width"], Some("auto")));
-    maybe_write(w, "min-height", get_dim_attr(&style["minSize"]["height"], Some("auto")));
-    maybe_write(w, "max-width", get_dim_attr(&style["maxSize"]["width"], Some("auto")));
-    maybe_write(w, "max-height", get_dim_attr(&style["maxSize"]["height"], Some("auto")));
+    maybe_write(
+        w,
+        "width",
+        get_dim_attr(&style["size"]["width"], Some("auto")),
+    );
+    maybe_write(
+        w,
+        "height",
+        get_dim_attr(&style["size"]["height"], Some("auto")),
+    );
+    maybe_write(
+        w,
+        "min-width",
+        get_dim_attr(&style["minSize"]["width"], Some("auto")),
+    );
+    maybe_write(
+        w,
+        "min-height",
+        get_dim_attr(&style["minSize"]["height"], Some("auto")),
+    );
+    maybe_write(
+        w,
+        "max-width",
+        get_dim_attr(&style["maxSize"]["width"], Some("auto")),
+    );
+    maybe_write(
+        w,
+        "max-height",
+        get_dim_attr(&style["maxSize"]["height"], Some("auto")),
+    );
 
     maybe_write(w, "aspect-ratio", get_num_attr(&style["aspectRatio"], None));
 
@@ -698,35 +898,111 @@ fn generate_node(w: &mut XmlWriter, node: &Value) {
     maybe_write(w, "column-gap", get_dim_attr(&style["gap"]["column"], None));
 
     maybe_write(w, "margin-top", get_dim_attr(&style["margin"]["top"], None));
-    maybe_write(w, "margin-left", get_dim_attr(&style["margin"]["left"], None));
-    maybe_write(w, "margin-bottom", get_dim_attr(&style["margin"]["bottom"], None));
-    maybe_write(w, "margin-right", get_dim_attr(&style["margin"]["right"], None));
+    maybe_write(
+        w,
+        "margin-left",
+        get_dim_attr(&style["margin"]["left"], None),
+    );
+    maybe_write(
+        w,
+        "margin-bottom",
+        get_dim_attr(&style["margin"]["bottom"], None),
+    );
+    maybe_write(
+        w,
+        "margin-right",
+        get_dim_attr(&style["margin"]["right"], None),
+    );
 
-    maybe_write(w, "padding-top", get_dim_attr(&style["padding"]["top"], None));
-    maybe_write(w, "padding-left", get_dim_attr(&style["padding"]["left"], None));
-    maybe_write(w, "padding-bottom", get_dim_attr(&style["padding"]["bottom"], None));
-    maybe_write(w, "padding-right", get_dim_attr(&style["padding"]["right"], None));
+    maybe_write(
+        w,
+        "padding-top",
+        get_dim_attr(&style["padding"]["top"], None),
+    );
+    maybe_write(
+        w,
+        "padding-left",
+        get_dim_attr(&style["padding"]["left"], None),
+    );
+    maybe_write(
+        w,
+        "padding-bottom",
+        get_dim_attr(&style["padding"]["bottom"], None),
+    );
+    maybe_write(
+        w,
+        "padding-right",
+        get_dim_attr(&style["padding"]["right"], None),
+    );
 
     maybe_write(w, "border-top", get_dim_attr(&style["border"]["top"], None));
-    maybe_write(w, "border-left", get_dim_attr(&style["border"]["left"], None));
-    maybe_write(w, "border-bottom", get_dim_attr(&style["border"]["bottom"], None));
-    maybe_write(w, "border-right", get_dim_attr(&style["border"]["right"], None));
+    maybe_write(
+        w,
+        "border-left",
+        get_dim_attr(&style["border"]["left"], None),
+    );
+    maybe_write(
+        w,
+        "border-bottom",
+        get_dim_attr(&style["border"]["bottom"], None),
+    );
+    maybe_write(
+        w,
+        "border-right",
+        get_dim_attr(&style["border"]["right"], None),
+    );
 
     maybe_write(w, "top", get_dim_attr(&style["inset"]["top"], None));
     maybe_write(w, "left", get_dim_attr(&style["inset"]["left"], None));
     maybe_write(w, "bottom", get_dim_attr(&style["inset"]["bottom"], None));
     maybe_write(w, "right", get_dim_attr(&style["inset"]["right"], None));
 
-    maybe_write(w, "grid-auto-flow", serialize_grid_auto_flow(&style["gridAutoFlow"]));
-    maybe_write(w, "grid-template-rows", get_str_attr(&style["gridTemplateRows"], None));
-    maybe_write(w, "grid-template-columns", get_str_attr(&style["gridTemplateColumns"], None));
-    maybe_write(w, "grid-auto-rows", serialize_array(&style["gridAutoRows"], ' ', serialize_track_definition));
-    maybe_write(w, "grid-auto-columns", serialize_array(&style["gridAutoColumns"], ' ', serialize_track_definition));
+    maybe_write(
+        w,
+        "grid-auto-flow",
+        serialize_grid_auto_flow(&style["gridAutoFlow"]),
+    );
+    maybe_write(
+        w,
+        "grid-template-rows",
+        get_str_attr(&style["gridTemplateRows"], None),
+    );
+    maybe_write(
+        w,
+        "grid-template-columns",
+        get_str_attr(&style["gridTemplateColumns"], None),
+    );
+    maybe_write(
+        w,
+        "grid-auto-rows",
+        serialize_array(&style["gridAutoRows"], ' ', serialize_track_definition),
+    );
+    maybe_write(
+        w,
+        "grid-auto-columns",
+        serialize_array(&style["gridAutoColumns"], ' ', serialize_track_definition),
+    );
 
-    maybe_write(w, "grid-row-start", serialize_grid_position(&style["gridRowStart"]));
-    maybe_write(w, "grid-row-end", serialize_grid_position(&style["gridRowEnd"]));
-    maybe_write(w, "grid-column-start", serialize_grid_position(&style["gridColumnStart"]));
-    maybe_write(w, "grid-column-end", serialize_grid_position(&style["gridColumnEnd"]));
+    maybe_write(
+        w,
+        "grid-row-start",
+        serialize_grid_position(&style["gridRowStart"]),
+    );
+    maybe_write(
+        w,
+        "grid-row-end",
+        serialize_grid_position(&style["gridRowEnd"]),
+    );
+    maybe_write(
+        w,
+        "grid-column-start",
+        serialize_grid_position(&style["gridColumnStart"]),
+    );
+    maybe_write(
+        w,
+        "grid-column-end",
+        serialize_grid_position(&style["gridColumnEnd"]),
+    );
 
     // Recurse into children
     if let Value::Array(ref value) = node["children"] {
@@ -786,18 +1062,24 @@ fn serialize_dimension(obj: &serde_json::Value) -> Option<Cow<'static, str>> {
                     "fit-content" => Cow::from("fit-content"),
                     "stretch" => Cow::from("stretch"),
                     "content" => Cow::from("content"),
-                    "fit-content-px" => {
-                        Cow::from(format!("fit-content({}px)", value.expect("Expected value for fit-content(px) unit")))
-                    }
+                    "fit-content-px" => Cow::from(format!(
+                        "fit-content({}px)",
+                        value.expect("Expected value for fit-content(px) unit")
+                    )),
                     "fit-content-percent" => Cow::from(format!(
                         "fit-content({}%)",
                         value.expect("Expected value for fit-content(%) unit") * 100.0
                     )),
                     "px" => Cow::from(format!("{}px", value.expect("Expected value for px unit"))),
-                    "percent" => Cow::from(format!("{}%", value.expect("Expected value for % unit") * 100.0)),
-                    "fraction" => Cow::from(format!("{}fr", value.expect("Expected value for fr unit"))),
+                    "percent" => Cow::from(format!(
+                        "{}%",
+                        value.expect("Expected value for % unit") * 100.0
+                    )),
+                    "fraction" => {
+                        Cow::from(format!("{}fr", value.expect("Expected value for fr unit")))
+                    }
                     _ => unreachable!(),
-                })
+                });
             }
             _ => panic!("Tried to serialize dimension object, but unit was not a string"),
         }
@@ -831,10 +1113,17 @@ fn serialize_grid_position(grid_position: &serde_json::Value) -> Option<Cow<'sta
 
         return match kind {
             Value::String(ref kind) => match kind.as_ref() {
-                "auto" => None, //Some(Cow::from("auto")),
+                "auto" => None, // Some(Cow::from("auto")),
                 "span" => Some(Cow::from(format!("span {}", value()))),
                 "line" => Some(Cow::from((value() as i32).to_string())),
-                "named" => Some(Cow::from(grid_position.get("value").unwrap().as_str().unwrap().to_string())),
+                "named" => Some(Cow::from(
+                    grid_position
+                        .get("value")
+                        .unwrap()
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                )),
                 _ => unreachable!(),
             },
             _ => unreachable!(),
@@ -843,7 +1132,11 @@ fn serialize_grid_position(grid_position: &serde_json::Value) -> Option<Cow<'sta
     None
 }
 
-fn serialize_array(value: &Value, sep: char, quoter: impl Fn(&Value) -> Option<Cow<'static, str>>) -> Option<String> {
+fn serialize_array(
+    value: &Value,
+    sep: char,
+    quoter: impl Fn(&Value) -> Option<Cow<'static, str>>,
+) -> Option<String> {
     match &value {
         Value::Array(ref values) => serialize_value_list(values, sep, quoter),
         _ => None,
@@ -913,7 +1206,8 @@ fn serialize_track_definition(track_definition: &serde_json::Value) -> Option<Co
                     }
                     _ => unreachable!(),
                 };
-                let track_list = serialize_value_list(&arguments[1..], ' ', serialize_track_definition)?;
+                let track_list =
+                    serialize_value_list(&arguments[1..], ' ', serialize_track_definition)?;
                 Some(Cow::from(format!("repeat({repetition}, {track_list})")))
             }
             // TODO: Add support for fit-content

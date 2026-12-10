@@ -10,7 +10,7 @@ mod compressible_replaced {
     use takia::prelude::*;
     use takia::style::CoreStyle;
     use takia::{Point, TakiaTree};
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     // A 150x20 text input (height = width * 20/150)
     const INPUT: TestNodeContext = TestNodeContext::aspect_ratio(150.0, 20.0 / 150.0);
@@ -19,34 +19,61 @@ mod compressible_replaced {
         let mut takia: TakiaTree<TestNodeContext> = new_test_tree();
         let child = takia.new_leaf_with_context(child_style, INPUT).unwrap();
         let root = takia.new_with_children(container, &[child]).unwrap();
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
         *takia.layout(child).unwrap()
     }
 
     fn block_container() -> Style {
-        Style { display: Display::Block, size: Size { width: length(400.0), height: auto() }, ..Default::default() }
+        Style {
+            display: Display::Block,
+            size: Size {
+                width: length(400.0),
+                height: auto(),
+            },
+            ..Default::default()
+        }
     }
 
     fn positioned_container() -> Style {
         Style {
             display: Display::Block,
             position: Position::Relative,
-            size: Size { width: length(400.0), height: length(300.0) },
+            size: Size {
+                width: length(400.0),
+                height: length(300.0),
+            },
             ..Default::default()
         }
     }
 
     fn all_insets(value: f32) -> Rect<LengthPercentageAuto> {
-        Rect { left: length(value), right: length(value), top: length(value), bottom: length(value) }
+        Rect {
+            left: length(value),
+            right: length(value),
+            top: length(value),
+            bottom: length(value),
+        }
     }
 
     #[test]
     fn block_level_auto_width_uses_intrinsic_size() {
         let layout = layout_child(
             block_container(),
-            Style { display: Display::Block, item_is_compressible_replaced: true, ..Default::default() },
+            Style {
+                display: Display::Block,
+                item_is_compressible_replaced: true,
+                ..Default::default()
+            },
         );
-        assert_eq!(layout.size, Size { width: 150.0, height: 20.0 });
+        assert_eq!(
+            layout.size,
+            Size {
+                width: 150.0,
+                height: 20.0
+            }
+        );
     }
 
     #[test]
@@ -74,7 +101,13 @@ mod compressible_replaced {
                 ..Default::default()
             },
         );
-        assert_eq!(layout.size, Size { width: 380.0, height: 280.0 });
+        assert_eq!(
+            layout.size,
+            Size {
+                width: 380.0,
+                height: 280.0
+            }
+        );
         assert_eq!(layout.location, Point { x: 10.0, y: 10.0 });
     }
 
@@ -82,16 +115,28 @@ mod compressible_replaced {
     fn grid_item_width_with_percent_max_width(replaced: bool, compressible_replaced: bool) -> f32 {
         let container = Style {
             display: Display::Grid,
-            size: Size { width: length(0.0), height: auto() },
+            size: Size {
+                width: length(0.0),
+                height: auto(),
+            },
             grid_template_columns: vec![fr(1.0)],
             ..Default::default()
         };
         let child = Style {
             item_is_replaced: replaced,
             item_is_compressible_replaced: compressible_replaced,
-            size: Size { width: length(100.0), height: length(20.0) },
-            min_size: Size { width: length(0.0), height: auto() },
-            max_size: Size { width: percent(1.0), height: auto() },
+            size: Size {
+                width: length(100.0),
+                height: length(20.0),
+            },
+            min_size: Size {
+                width: length(0.0),
+                height: auto(),
+            },
+            max_size: Size {
+                width: percent(1.0),
+                height: auto(),
+            },
             ..Default::default()
         };
         layout_child(container, child).size.width
@@ -109,10 +154,16 @@ mod compressible_replaced {
 
     #[test]
     fn replaced_implies_compressible_replaced() {
-        let style: Style = Style { item_is_replaced: true, ..Default::default() };
+        let style: Style = Style {
+            item_is_replaced: true,
+            ..Default::default()
+        };
         assert!(CoreStyle::is_compressible_replaced(&style));
         assert!(CoreStyle::is_replaced(&style));
-        let style: Style = Style { item_is_compressible_replaced: true, ..Default::default() };
+        let style: Style = Style {
+            item_is_compressible_replaced: true,
+            ..Default::default()
+        };
         assert!(CoreStyle::is_compressible_replaced(&style));
         assert!(!CoreStyle::is_replaced(&style));
     }

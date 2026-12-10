@@ -22,14 +22,30 @@ impl<R: Rng, G: GenStyle<TakiaStyle>> BuildTree<R, G> for Takia03TreeBuilder<R, 
 
     fn with_rng(mut rng: R, mut style_generator: G) -> Self {
         let mut tree = takia_03::Taffy::new();
-        let root = tree.new_leaf(convert_style(style_generator.create_root_style(&mut rng))).unwrap();
-        Takia03TreeBuilder { rng, style_generator, tree, root, nodes: vec![root] }
+        let root = tree
+            .new_leaf(convert_style(style_generator.create_root_style(&mut rng)))
+            .unwrap();
+        Takia03TreeBuilder {
+            rng,
+            style_generator,
+            tree,
+            root,
+            nodes: vec![root],
+        }
     }
 
-    fn compute_layout_inner(&mut self, available_width: Option<f32>, available_height: Option<f32>) {
-        let available_space =
-            takia_03::geometry::Size { width: available_width.into(), height: available_height.into() };
-        self.tree.compute_layout(self.root, available_space).unwrap();
+    fn compute_layout_inner(
+        &mut self,
+        available_width: Option<f32>,
+        available_height: Option<f32>,
+    ) {
+        let available_space = takia_03::geometry::Size {
+            width: available_width.into(),
+            height: available_height.into(),
+        };
+        self.tree
+            .compute_layout(self.root, available_space)
+            .unwrap();
     }
 
     fn mark_all_dirty(&mut self) {
@@ -51,13 +67,19 @@ impl<R: Rng, G: GenStyle<TakiaStyle>> BuildTree<R, G> for Takia03TreeBuilder<R, 
 
     fn create_container_node(&mut self, children: &[Self::Node]) -> Self::Node {
         let style = self.style_generator.create_container_style(&mut self.rng);
-        let node = self.tree.new_with_children(convert_style(style), children).unwrap();
+        let node = self
+            .tree
+            .new_with_children(convert_style(style), children)
+            .unwrap();
         self.nodes.push(node);
         node
     }
 
     fn create_node_with_style(&mut self, style: TakiaStyle, children: &[Self::Node]) -> Self::Node {
-        let node = self.tree.new_with_children(convert_style(style), children).unwrap();
+        let node = self
+            .tree
+            .new_with_children(convert_style(style), children)
+            .unwrap();
         self.nodes.push(node);
         node
     }
@@ -120,7 +142,10 @@ fn convert_style(style: takia::style::Style) -> takia_03::style::Style {
     }
 }
 
-fn convert_rect<T, U, F: Fn(T) -> U>(input: takia::geometry::Rect<T>, map: F) -> takia_03::geometry::Rect<U> {
+fn convert_rect<T, U, F: Fn(T) -> U>(
+    input: takia::geometry::Rect<T>,
+    map: F,
+) -> takia_03::geometry::Rect<U> {
     takia_03::geometry::Rect {
         left: map(input.left),
         right: map(input.right),
@@ -129,39 +154,65 @@ fn convert_rect<T, U, F: Fn(T) -> U>(input: takia::geometry::Rect<T>, map: F) ->
     }
 }
 
-fn convert_size<T, U, F: Fn(T) -> U>(input: takia::geometry::Size<T>, map: F) -> takia_03::geometry::Size<U> {
-    takia_03::geometry::Size { width: map(input.width), height: map(input.height) }
+fn convert_size<T, U, F: Fn(T) -> U>(
+    input: takia::geometry::Size<T>,
+    map: F,
+) -> takia_03::geometry::Size<U> {
+    takia_03::geometry::Size {
+        width: map(input.width),
+        height: map(input.height),
+    }
 }
 
-fn convert_point<T, U, F: Fn(T) -> U>(input: takia::geometry::Point<T>, map: F) -> takia_03::geometry::Point<U> {
-    takia_03::geometry::Point { x: map(input.x), y: map(input.y) }
+fn convert_point<T, U, F: Fn(T) -> U>(
+    input: takia::geometry::Point<T>,
+    map: F,
+) -> takia_03::geometry::Point<U> {
+    takia_03::geometry::Point {
+        x: map(input.x),
+        y: map(input.y),
+    }
 }
 
 fn convert_dimension(input: impl Into<takia::style::Dimension>) -> takia_03::style::Dimension {
     let raw = input.into().into_raw();
     match raw.tag() {
         takia::style::CompactLength::LENGTH_TAG => takia_03::style::Dimension::Points(raw.value()),
-        takia::style::CompactLength::PERCENT_TAG => takia_03::style::Dimension::Percent(raw.value()),
+        takia::style::CompactLength::PERCENT_TAG => {
+            takia_03::style::Dimension::Percent(raw.value())
+        }
         takia::style::CompactLength::AUTO_TAG => takia_03::style::Dimension::Auto,
         _ => panic!("unsupported Dimension variant"),
     }
 }
 
-fn convert_length_percentage_auto(input: takia::style::LengthPercentageAuto) -> takia_03::style::LengthPercentageAuto {
+fn convert_length_percentage_auto(
+    input: takia::style::LengthPercentageAuto,
+) -> takia_03::style::LengthPercentageAuto {
     let raw = input.into_raw();
     match raw.tag() {
-        takia::style::CompactLength::LENGTH_TAG => takia_03::style::LengthPercentageAuto::Points(raw.value()),
-        takia::style::CompactLength::PERCENT_TAG => takia_03::style::LengthPercentageAuto::Percent(raw.value()),
+        takia::style::CompactLength::LENGTH_TAG => {
+            takia_03::style::LengthPercentageAuto::Points(raw.value())
+        }
+        takia::style::CompactLength::PERCENT_TAG => {
+            takia_03::style::LengthPercentageAuto::Percent(raw.value())
+        }
         takia::style::CompactLength::AUTO_TAG => takia_03::style::LengthPercentageAuto::Auto,
         _ => panic!("unsupported LengthPercentageAuto variant"),
     }
 }
 
-fn convert_length_percentage(input: takia::style::LengthPercentage) -> takia_03::style::LengthPercentage {
+fn convert_length_percentage(
+    input: takia::style::LengthPercentage,
+) -> takia_03::style::LengthPercentage {
     let raw = input.into_raw();
     match raw.tag() {
-        takia::style::CompactLength::LENGTH_TAG => takia_03::style::LengthPercentage::Points(raw.value()),
-        takia::style::CompactLength::PERCENT_TAG => takia_03::style::LengthPercentage::Percent(raw.value()),
+        takia::style::CompactLength::LENGTH_TAG => {
+            takia_03::style::LengthPercentage::Points(raw.value())
+        }
+        takia::style::CompactLength::PERCENT_TAG => {
+            takia_03::style::LengthPercentage::Percent(raw.value())
+        }
         _ => panic!("unsupported LengthPercentage variant"),
     }
 }

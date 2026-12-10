@@ -1,6 +1,6 @@
 //! Translation of the styles used by the comparison benchmarks.
 //! Cephal's takia-compat module only converts in the opposite direction.
-use cephal::{style as c, AvailableSpace, NodeId, Size, Style, Tree};
+use cephal::{AvailableSpace, NodeId, Size, Style, Tree, style as c};
 use rand::distr::uniform::SampleRange;
 use rand::{Rng, RngExt};
 use rand_chacha::ChaCha8Rng;
@@ -109,7 +109,10 @@ fn align_items(value: t::AlignItems) -> Option<c::AlignItems> {
         t::AlignItemsKeyword::Baseline => c::AlignItemsKeyword::Baseline,
         t::AlignItemsKeyword::Stretch => c::AlignItemsKeyword::Stretch,
     };
-    Some(c::AlignItems { keyword, safety: alignment_safety(value.safety) })
+    Some(c::AlignItems {
+        keyword,
+        safety: alignment_safety(value.safety),
+    })
 }
 
 fn align_content(value: t::AlignContent) -> Option<c::AlignContent> {
@@ -125,7 +128,10 @@ fn align_content(value: t::AlignContent) -> Option<c::AlignContent> {
         t::AlignContentKeyword::SpaceEvenly => c::AlignContentKeyword::SpaceEvenly,
         t::AlignContentKeyword::SpaceAround => c::AlignContentKeyword::SpaceAround,
     };
-    Some(c::AlignContent { keyword, safety: alignment_safety(value.safety) })
+    Some(c::AlignContent {
+        keyword,
+        safety: alignment_safety(value.safety),
+    })
 }
 
 fn track(value: t::TrackSizingFunction) -> c::TrackSizingFunction {
@@ -213,9 +219,14 @@ pub fn style(value: &takia::Style) -> Style {
         top: c::LengthPercentage(length(value.border.top.into_raw())),
         bottom: c::LengthPercentage(length(value.border.bottom.into_raw())),
     };
-    result.grid_row = cephal::Line { start: placement(&value.grid_row.start), end: placement(&value.grid_row.end) };
-    result.grid_column =
-        cephal::Line { start: placement(&value.grid_column.start), end: placement(&value.grid_column.end) };
+    result.grid_row = cephal::Line {
+        start: placement(&value.grid_row.start),
+        end: placement(&value.grid_row.end),
+    };
+    result.grid_column = cephal::Line {
+        start: placement(&value.grid_column.start),
+        end: placement(&value.grid_column.end),
+    };
     if value.display == t::Display::Grid {
         let grid = result.grid_mut();
         grid.template_columns = value.grid_template_columns.iter().map(component).collect();
@@ -235,7 +246,10 @@ pub fn available_space(value: takia::Size<takia::AvailableSpace>) -> Size<Availa
             takia::AvailableSpace::MaxContent => AvailableSpace::MaxContent,
         }
     }
-    Size { width: axis(value.width), height: axis(value.height) }
+    Size {
+        width: axis(value.width),
+        height: axis(value.height),
+    }
 }
 
 /// Copy an existing fixture outside the timed layout operation.
@@ -254,8 +268,12 @@ pub fn copy_tree_with_context<C, D>(
         target: &mut Tree<D>,
         context: &mut impl FnMut(takia::NodeId) -> Option<D>,
     ) -> NodeId {
-        let children: Vec<_> =
-            source.children(node).unwrap().into_iter().map(|child| copy(source, child, target, context)).collect();
+        let children: Vec<_> = source
+            .children(node)
+            .unwrap()
+            .into_iter()
+            .map(|child| copy(source, child, target, context))
+            .collect();
         let result = target.new_with_children(style(source.style(node).unwrap()), &children);
         target.set_context(result, context(node));
         result
@@ -280,12 +298,22 @@ impl<R: Rng, G: GenStyle<takia::Style>> BuildTree<R, G> for CephalTreeBuilder<R,
     fn with_rng(mut rng: R, mut style_generator: G) -> Self {
         let mut tree = Tree::new();
         let root = tree.new_leaf(style(&style_generator.create_root_style(&mut rng)));
-        Self { rng, style_generator, tree, root }
+        Self {
+            rng,
+            style_generator,
+            tree,
+            root,
+        }
     }
 
     fn compute_layout_inner(&mut self, width: Option<f32>, height: Option<f32>) {
-        self.tree
-            .compute_layout(self.root, available_space(takia::Size { width: width.into(), height: height.into() }));
+        self.tree.compute_layout(
+            self.root,
+            available_space(takia::Size {
+                width: width.into(),
+                height: height.into(),
+            }),
+        );
     }
 
     fn mark_all_dirty(&mut self) {
@@ -297,11 +325,16 @@ impl<R: Rng, G: GenStyle<takia::Style>> BuildTree<R, G> for CephalTreeBuilder<R,
     }
 
     fn create_leaf_node(&mut self) -> NodeId {
-        self.tree.new_leaf(style(&self.style_generator.create_leaf_style(&mut self.rng)))
+        self.tree.new_leaf(style(
+            &self.style_generator.create_leaf_style(&mut self.rng),
+        ))
     }
 
     fn create_container_node(&mut self, children: &[NodeId]) -> NodeId {
-        self.tree.new_with_children(style(&self.style_generator.create_container_style(&mut self.rng)), children)
+        self.tree.new_with_children(
+            style(&self.style_generator.create_container_style(&mut self.rng)),
+            children,
+        )
     }
 
     fn create_node_with_style(&mut self, value: takia::Style, children: &[NodeId]) -> NodeId {
@@ -325,13 +358,15 @@ impl<G: GenStyle<takia::Style>> BuildTreeExt<G> for CephalTreeBuilder<ChaCha8Rng
 
 #[cfg(test)]
 mod tests {
-    use super::{available_space, c, copy_tree, placement, style, t, CephalTreeBuilder};
-    use crate::{BuildTree, BuildTreeExt};
     use takia::prelude::*;
+
+    use super::{CephalTreeBuilder, available_space, c, copy_tree, placement, style, t};
+    use crate::{BuildTree, BuildTreeExt};
 
     #[test]
     fn empty_builder_and_cold_layout() {
-        let mut builder = CephalTreeBuilder::new(super::super::FixedStyleGenerator(takia::Style::DEFAULT));
+        let mut builder =
+            CephalTreeBuilder::new(super::super::FixedStyleGenerator(takia::Style::DEFAULT));
         assert_eq!(builder.total_node_count(), 1);
         builder.compute_layout(None, None);
         builder.mark_all_dirty();
@@ -342,11 +377,18 @@ mod tests {
 
     #[test]
     fn copied_layout_and_incremental_edit_match_cold_layout() {
-        for display in [takia::Display::Flex, takia::Display::Block, takia::Display::Grid] {
+        for display in [
+            takia::Display::Flex,
+            takia::Display::Block,
+            takia::Display::Grid,
+        ] {
             let mut source = takia::TakiaTree::<()>::new();
             let leaf = source
                 .new_leaf(takia::Style {
-                    size: Size { width: length(10.0), height: length(20.0) },
+                    size: Size {
+                        width: length(10.0),
+                        height: length(20.0),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
@@ -361,12 +403,29 @@ mod tests {
                     &[leaf],
                 )
                 .unwrap();
-            let space = Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::MaxContent };
+            let space = Size {
+                width: AvailableSpace::Definite(100.0),
+                height: AvailableSpace::MaxContent,
+            };
             source.compute_layout(root, space).unwrap();
             let (mut tree, root) = copy_tree(&source, root);
             tree.compute_layout(root, available_space(space));
-            assert_eq!(tree.layout(root).size.width, source.layout(source.parent(leaf).unwrap()).unwrap().size.width);
-            assert_eq!(tree.layout(root).size.height, source.layout(source.parent(leaf).unwrap()).unwrap().size.height);
+            assert_eq!(
+                tree.layout(root).size.width,
+                source
+                    .layout(source.parent(leaf).unwrap())
+                    .unwrap()
+                    .size
+                    .width
+            );
+            assert_eq!(
+                tree.layout(root).size.height,
+                source
+                    .layout(source.parent(leaf).unwrap())
+                    .unwrap()
+                    .size
+                    .height
+            );
             let leaf = tree.children(root).next().unwrap();
             tree.patch_style(leaf, |style| style.size.height = c::Dimension::length(40.0));
             tree.compute_layout(root, available_space(space));
@@ -381,8 +440,14 @@ mod tests {
     fn converts_percentages_alignment_and_absolute_insets() {
         let result = style(&takia::Style {
             position: takia::Position::Absolute,
-            size: Size { width: percent(0.5), height: auto() },
-            inset: Rect { left: length(3.0), ..Rect::auto() },
+            size: Size {
+                width: percent(0.5),
+                height: auto(),
+            },
+            inset: Rect {
+                left: length(3.0),
+                ..Rect::auto()
+            },
             align_items: takia::AlignItems::SAFE_CENTER,
             ..Default::default()
         });

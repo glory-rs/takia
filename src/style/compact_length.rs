@@ -2,7 +2,8 @@
 //! in just 64 bits. Wrapped by types in the `super::dimension` and `super::grid` modules.
 use super::LengthPercentage;
 use crate::style_helpers::{
-    FromFr, FromLength, FromPercent, TakiaAuto, TakiaFitContent, TakiaMaxContent, TakiaMinContent, TakiaZero,
+    FromFr, FromLength, FromPercent, TakiaAuto, TakiaFitContent, TakiaMaxContent, TakiaMinContent,
+    TakiaZero,
 };
 
 #[cfg(not(any(target_pointer_width = "32", target_pointer_width = "64")))]
@@ -83,7 +84,9 @@ mod inner {
         #[inline(always)]
         #[cfg(feature = "serde")]
         pub(super) fn from_serialized(value: u64) -> Self {
-            Self { tagged_ptr: value.rotate_right(32) as usize as *const () }
+            Self {
+                tagged_ptr: value.rotate_right(32) as usize as *const (),
+            }
         }
     }
 }
@@ -112,13 +115,19 @@ mod inner {
         /// Construct a `CompactLengthInner` from a tag and numeric value
         #[inline(always)]
         pub(super) const fn from_val(val: f32, tag: usize) -> Self {
-            Self { ptr: val.to_bits() as usize as *const (), tag }
+            Self {
+                ptr: val.to_bits() as usize as *const (),
+                tag,
+            }
         }
 
         /// Construct a `CompactLengthInner` from only a tag
         #[inline(always)]
         pub(super) const fn from_tag(tag: usize) -> Self {
-            Self { ptr: 0 as *const (), tag }
+            Self {
+                ptr: 0 as *const (),
+                tag,
+            }
         }
 
         /// Get the calc tag (low 3 bits)
@@ -157,7 +166,10 @@ mod inner {
         #[inline(always)]
         #[cfg(feature = "serde")]
         pub(super) fn from_serialized(value: u64) -> Self {
-            Self { tag: (value >> 32) as usize, ptr: (value & 0xFFFFFFFF) as usize as *const () }
+            Self {
+                tag: (value >> 32) as usize,
+                ptr: (value & 0xFFFFFFFF) as usize as *const (),
+            }
         }
     }
 }
@@ -171,19 +183,22 @@ pub struct CompactLength(CompactLengthInner);
 
 /// Tag layout
 ///
-/// Tags are 8 bits. The low 3 bits are shared with pointer variants (such as `calc()`), which require
-/// an 8-byte aligned pointer and so always have those bits clear. They are assigned as follows:
+/// Tags are 8 bits. The low 3 bits are shared with pointer variants (such as `calc()`), which
+/// require an 8-byte aligned pointer and so always have those bits clear. They are assigned as
+/// follows:
 ///
 ///   - Bit 0 (`NON_POINTER_BIT`): set for every variant that is *not* a pointer. Pointer variants
 ///     (`calc()`) have this bit clear, so `is_plain_calc()` is a single bit test.
-///   - Bit 1 (`KEYWORD_BIT`): set for every variant that is *not* a plain length, percentage or calc()
-///     value (i.e. everything that cannot be resolved to a length given only a percentage basis).
-///   - Bit 2 (`PERCENTAGE_BIT`): set for every variant whose resolved value depends on a percentage basis,
-///     including all `calc()` variants. `uses_percentage()` is a single bit test.
+///   - Bit 1 (`KEYWORD_BIT`): set for every variant that is *not* a plain length, percentage or
+///     calc() value (i.e. everything that cannot be resolved to a length given only a percentage
+///     basis).
+///   - Bit 2 (`PERCENTAGE_BIT`): set for every variant whose resolved value depends on a percentage
+///     basis, including all `calc()` variants. `uses_percentage()` is a single bit test.
 ///
-/// Pointer variants are distinguished by bit 1: `calc()` is `0b100` and `fit-content(calc())` is `0b110`.
-/// Any pointer variant's `tag()` includes address bits 3..7, so pointer variants must be tested with low-bit
-/// masks (`is_plain_calc()`, `is_fit_content_calc()`, `has_calc()`) rather than as `match` arms.
+/// Pointer variants are distinguished by bit 1: `calc()` is `0b100` and `fit-content(calc())` is
+/// `0b110`. Any pointer variant's `tag()` includes address bits 3..7, so pointer variants must be
+/// tested with low-bit masks (`is_plain_calc()`, `is_fit_content_calc()`, `has_calc()`) rather than
+/// as `match` arms.
 ///
 /// Within the keyword class, bit 3 (`SIZING_KEYWORD_BIT`) is set for the CSS sizing keywords
 /// (`min-content`, `max-content`, `fit-content`, `fit-content()`, `stretch`) and clear for `auto`,
@@ -238,7 +253,8 @@ impl CompactLength {
 
     /// A percentage length relative to the size of the containing block.
     ///
-    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range [0.0, 100.0]**
+    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range
+    /// [0.0, 100.0]**
     #[inline(always)]
     pub const fn percent(val: f32) -> Self {
         Self(CompactLengthInner::from_val(val, Self::PERCENT_TAG))
@@ -265,7 +281,10 @@ impl CompactLength {
     pub fn fit_content_calc(ptr: *const ()) -> Self {
         assert_ne!(ptr as u64, 0);
         assert_eq!(ptr as u64 & 0b111, 0);
-        Self(CompactLengthInner::from_ptr(ptr, Self::FIT_CONTENT_CALC_TAG))
+        Self(CompactLengthInner::from_ptr(
+            ptr,
+            Self::FIT_CONTENT_CALC_TAG,
+        ))
     }
 
     /// The dimension should be automatically computed according to algorithm-specific rules
@@ -276,22 +295,24 @@ impl CompactLength {
     }
 
     /// The dimension as a fraction of the total available grid space (`fr` units in CSS)
-    /// Specified value is the numerator of the fraction. Denominator is the sum of all fraction specified in that grid dimension
-    /// Spec: <https://www.w3.org/TR/css3-grid-layout/#fr-unit>
+    /// Specified value is the numerator of the fraction. Denominator is the sum of all fraction
+    /// specified in that grid dimension Spec: <https://www.w3.org/TR/css3-grid-layout/#fr-unit>
     #[inline(always)]
     pub const fn fr(val: f32) -> Self {
         Self(CompactLengthInner::from_val(val, Self::FR_TAG))
     }
 
     /// The size should be the "min-content" size.
-    /// This is the smallest size that can fit the item's contents with ALL soft line-wrapping opportunities taken
+    /// This is the smallest size that can fit the item's contents with ALL soft line-wrapping
+    /// opportunities taken
     #[inline(always)]
     pub const fn min_content() -> Self {
         Self(CompactLengthInner::from_tag(Self::MIN_CONTENT_TAG))
     }
 
     /// The size should be the "max-content" size.
-    /// This is the smallest size that can fit the item's contents with NO soft line-wrapping opportunities taken
+    /// This is the smallest size that can fit the item's contents with NO soft line-wrapping
+    /// opportunities taken
     #[inline(always)]
     pub const fn max_content() -> Self {
         Self(CompactLengthInner::from_tag(Self::MAX_CONTENT_TAG))
@@ -308,7 +329,10 @@ impl CompactLength {
     /// by the min-content and max-content sizes.
     #[inline(always)]
     pub const fn fit_content_px(limit: f32) -> Self {
-        Self(CompactLengthInner::from_val(limit, Self::FIT_CONTENT_PX_TAG))
+        Self(CompactLengthInner::from_val(
+            limit,
+            Self::FIT_CONTENT_PX_TAG,
+        ))
     }
 
     /// The size should be computed according to the "fit content" formula:
@@ -322,7 +346,10 @@ impl CompactLength {
     /// by the min-content and max-content sizes.
     #[inline(always)]
     pub const fn fit_content_percent(limit: f32) -> Self {
-        Self(CompactLengthInner::from_val(limit, Self::FIT_CONTENT_PERCENT_TAG))
+        Self(CompactLengthInner::from_val(
+            limit,
+            Self::FIT_CONTENT_PERCENT_TAG,
+        ))
     }
 
     /// The size should be computed according to the "fit content" formula:
@@ -330,7 +357,8 @@ impl CompactLength {
     /// where:
     ///    - `min_content` is the [min-content](Self::min_content) size
     ///    - `max_content` is the [max-content](Self::max_content) size
-    ///    - `stretch` is the "stretch-fit" size (the size the box would take if it filled the available space)
+    ///    - `stretch` is the "stretch-fit" size (the size the box would take if it filled the
+    ///      available space)
     #[inline(always)]
     pub const fn fit_content_keyword() -> Self {
         Self(CompactLengthInner::from_tag(Self::FIT_CONTENT_KEYWORD_TAG))
@@ -347,7 +375,8 @@ impl CompactLength {
     /// The size should be an automatic size based on the box's content
     /// (<https://www.w3.org/TR/css-flexbox-1/#valdef-flex-basis-content>)
     ///
-    /// This keyword is only valid for `flex-basis`. In any other context it behaves as [`auto`](Self::auto).
+    /// This keyword is only valid for `flex-basis`. In any other context it behaves as
+    /// [`auto`](Self::auto).
     #[inline(always)]
     pub const fn content() -> Self {
         Self(CompactLengthInner::from_tag(Self::CONTENT_TAG))
@@ -439,27 +468,34 @@ impl CompactLength {
     /// Returns true if the value is a fit-content(...) value
     #[inline(always)]
     pub fn is_fit_content(self) -> bool {
-        matches!(self.tag(), Self::FIT_CONTENT_PX_TAG | Self::FIT_CONTENT_PERCENT_TAG) || self.is_fit_content_calc()
+        matches!(
+            self.tag(),
+            Self::FIT_CONTENT_PX_TAG | Self::FIT_CONTENT_PERCENT_TAG
+        ) || self.is_fit_content_calc()
     }
 
-    /// Returns true if the value is min-content, max-content, fit-content, fit-content(...), or stretch
+    /// Returns true if the value is min-content, max-content, fit-content, fit-content(...), or
+    /// stretch
     #[inline(always)]
     pub fn is_sizing_keyword(self) -> bool {
-        const MASK: usize =
-            CompactLength::NON_POINTER_BIT | CompactLength::KEYWORD_BIT | CompactLength::SIZING_KEYWORD_BIT;
+        const MASK: usize = CompactLength::NON_POINTER_BIT
+            | CompactLength::KEYWORD_BIT
+            | CompactLength::SIZING_KEYWORD_BIT;
         self.tag() & MASK == MASK || self.is_fit_content_calc()
     }
 
     /// Returns true if the value is max-content or a fit-content(...) value
     #[inline(always)]
     pub fn is_max_or_fit_content(self) -> bool {
-        matches!(self.tag(), Self::MAX_CONTENT_TAG | Self::FIT_CONTENT_PX_TAG | Self::FIT_CONTENT_PERCENT_TAG)
-            || self.is_fit_content_calc()
+        matches!(
+            self.tag(),
+            Self::MAX_CONTENT_TAG | Self::FIT_CONTENT_PX_TAG | Self::FIT_CONTENT_PERCENT_TAG
+        ) || self.is_fit_content_calc()
     }
 
-    /// Returns true if the max track sizing function is `MaxContent`, `FitContent` or `Auto` else false.
-    /// "In all cases, treat auto and fit-content() as max-content, except where specified otherwise for fit-content()."
-    /// See: <https://www.w3.org/TR/css-grid-1/#algo-terms>
+    /// Returns true if the max track sizing function is `MaxContent`, `FitContent` or `Auto` else
+    /// false. "In all cases, treat auto and fit-content() as max-content, except where specified
+    /// otherwise for fit-content()." See: <https://www.w3.org/TR/css-grid-1/#algo-terms>
     #[inline(always)]
     pub fn is_max_content_alike(&self) -> bool {
         matches!(
@@ -587,8 +623,9 @@ impl<'de> serde::Deserialize<'de> for CompactLength {
     {
         let bits: u64 = u64::deserialize(deserializer)?;
         let value = Self(CompactLengthInner::from_serialized(bits));
-        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is not supported.
-        // All of the accepted tags have `NON_POINTER_BIT` set, so a calc() tag can never pass validation.
+        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is
+        // not supported. All of the accepted tags have `NON_POINTER_BIT` set, so a calc() tag can
+        // never pass validation.
         if matches!(
             value.tag(),
             CompactLength::LENGTH_TAG
@@ -631,11 +668,18 @@ mod tests {
         CompactLength::STRETCH_TAG,
         CompactLength::CONTENT_TAG,
     ];
-    const PERCENTAGE_TAGS: &[usize] = &[CompactLength::PERCENT_TAG, CompactLength::FIT_CONTENT_PERCENT_TAG];
+    const PERCENTAGE_TAGS: &[usize] = &[
+        CompactLength::PERCENT_TAG,
+        CompactLength::FIT_CONTENT_PERCENT_TAG,
+    ];
 
     #[test]
     fn tags_are_unique_and_fit_in_a_byte() {
-        let mut all: Vec<usize> = NON_PERCENTAGE_TAGS.iter().chain(PERCENTAGE_TAGS).copied().collect();
+        let mut all: Vec<usize> = NON_PERCENTAGE_TAGS
+            .iter()
+            .chain(PERCENTAGE_TAGS)
+            .copied()
+            .collect();
         #[cfg(feature = "calc")]
         all.push(CompactLength::CALC_TAG);
         #[cfg(feature = "calc")]
@@ -643,7 +687,10 @@ mod tests {
         assert!(all.iter().all(|tag| *tag <= 0xFF));
         all.sort_unstable();
         all.dedup();
-        assert_eq!(all.len(), NON_PERCENTAGE_TAGS.len() + PERCENTAGE_TAGS.len() + 2 * cfg!(feature = "calc") as usize);
+        assert_eq!(
+            all.len(),
+            NON_PERCENTAGE_TAGS.len() + PERCENTAGE_TAGS.len() + 2 * cfg!(feature = "calc") as usize
+        );
     }
 
     #[test]
@@ -657,11 +704,18 @@ mod tests {
 
     #[test]
     fn keyword_bits_match_predicates() {
-        let all = NON_PERCENTAGE_TAGS.iter().chain(PERCENTAGE_TAGS).map(|tag| CompactLength::from_raw_tag(*tag));
+        let all = NON_PERCENTAGE_TAGS
+            .iter()
+            .chain(PERCENTAGE_TAGS)
+            .map(|tag| CompactLength::from_raw_tag(*tag));
         for value in all {
             let tag = value.tag();
             let is_plain = matches!(tag, CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG);
-            assert_eq!(tag & CompactLength::KEYWORD_BIT == 0, is_plain, "tag {tag:#010b}");
+            assert_eq!(
+                tag & CompactLength::KEYWORD_BIT == 0,
+                is_plain,
+                "tag {tag:#010b}"
+            );
             assert_eq!(value.is_length_or_percentage(), is_plain, "tag {tag:#010b}");
             let is_sizing_keyword = matches!(
                 tag,
@@ -672,14 +726,27 @@ mod tests {
                     | CompactLength::FIT_CONTENT_PERCENT_TAG
                     | CompactLength::STRETCH_TAG
             );
-            assert_eq!(value.is_sizing_keyword(), is_sizing_keyword, "tag {tag:#010b}");
+            assert_eq!(
+                value.is_sizing_keyword(),
+                is_sizing_keyword,
+                "tag {tag:#010b}"
+            );
         }
         #[cfg(feature = "calc")]
         {
             assert_eq!(CompactLength::CALC_TAG & CompactLength::KEYWORD_BIT, 0);
-            assert_ne!(CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::KEYWORD_BIT, 0);
-            assert_eq!(CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::NON_POINTER_BIT, 0);
-            assert_ne!(CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::PERCENTAGE_BIT, 0);
+            assert_ne!(
+                CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::KEYWORD_BIT,
+                0
+            );
+            assert_eq!(
+                CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::NON_POINTER_BIT,
+                0
+            );
+            assert_ne!(
+                CompactLength::FIT_CONTENT_CALC_TAG & CompactLength::PERCENTAGE_BIT,
+                0
+            );
         }
     }
 

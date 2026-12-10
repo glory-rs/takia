@@ -16,7 +16,9 @@ static EMPTY_STRING: String = String::new();
 #[cfg(any(feature = "debug", feature = "profile"))]
 impl DebugLogger {
     pub const fn new() -> Self {
-        Self { stack: Mutex::new(Vec::new()) }
+        Self {
+            stack: Mutex::new(Vec::new()),
+        }
     }
 
     pub fn push_node(&self, new_key: crate::NodeId) {
@@ -69,7 +71,7 @@ pub(crate) static NODE_LOGGER: DebugLogger = DebugLogger::new();
 
 macro_rules! debug_log {
     // String literal label with debug printing
-    ($label:literal, dbg:$item:expr) => {{
+    ($label:literal,dbg: $item:expr) => {{
         #[cfg(feature = "debug")]
         $crate::util::debug::NODE_LOGGER.labelled_debug_log($label, $item);
     }};
@@ -79,7 +81,7 @@ macro_rules! debug_log {
         $crate::util::debug::NODE_LOGGER.labelled_log($label, $item);
     }};
     // Debug printing
-    (dbg:$item:expr) => {{
+    (dbg: $item:expr) => {{
         #[cfg(feature = "debug")]
         $crate::util::debug::NODE_LOGGER.debug_log($item);
     }};

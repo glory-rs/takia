@@ -2,12 +2,13 @@ mod common {
     pub mod image;
     pub mod text;
 }
-use common::image::{image_measure_function, ImageContext};
-use common::text::{text_measure_function, FontMetrics, TextContext, WritingMode, LOREM_IPSUM};
+use common::image::{ImageContext, image_measure_function};
+use common::text::{FontMetrics, LOREM_IPSUM, TextContext, WritingMode, text_measure_function};
+use takia::prelude::*;
 use takia::util::print_tree;
 use takia::{
-    compute_cached_layout, compute_flexbox_layout, compute_grid_layout, compute_leaf_layout, compute_oof_layout,
-    compute_root_layout, prelude::*, round_layout, Cache, CacheTree,
+    Cache, CacheTree, compute_cached_layout, compute_flexbox_layout, compute_grid_layout,
+    compute_leaf_layout, compute_oof_layout, compute_root_layout, round_layout,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -52,25 +53,50 @@ impl Node {
     pub fn new_row(style: Style) -> Node {
         Node {
             kind: NodeKind::Flexbox,
-            style: Style { display: Display::Flex, flex_direction: FlexDirection::Row, ..style },
+            style: Style {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                ..style
+            },
             ..Node::default()
         }
     }
     pub fn new_column(style: Style) -> Node {
         Node {
             kind: NodeKind::Flexbox,
-            style: Style { display: Display::Flex, flex_direction: FlexDirection::Column, ..style },
+            style: Style {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..style
+            },
             ..Node::default()
         }
     }
     pub fn new_grid(style: Style) -> Node {
-        Node { kind: NodeKind::Grid, style: Style { display: Display::Grid, ..style }, ..Node::default() }
+        Node {
+            kind: NodeKind::Grid,
+            style: Style {
+                display: Display::Grid,
+                ..style
+            },
+            ..Node::default()
+        }
     }
     pub fn new_text(style: Style, text_data: TextContext) -> Node {
-        Node { kind: NodeKind::Text, style, text_data: Some(text_data), ..Node::default() }
+        Node {
+            kind: NodeKind::Text,
+            style,
+            text_data: Some(text_data),
+            ..Node::default()
+        }
     }
     pub fn new_image(style: Style, image_data: ImageContext) -> Node {
-        Node { kind: NodeKind::Image, style, image_data: Some(image_data), ..Node::default() }
+        Node {
+            kind: NodeKind::Image,
+            style,
+            image_data: Some(image_data),
+            ..Node::default()
+        }
     }
 }
 
@@ -102,7 +128,12 @@ impl Tree {
         &mut self.nodes[usize::from(node_id)]
     }
 
-    pub fn compute_layout(&mut self, root: usize, available_space: Size<AvailableSpace>, use_rounding: bool) {
+    pub fn compute_layout(
+        &mut self,
+        root: usize,
+        available_space: Size<AvailableSpace>,
+        use_rounding: bool,
+    ) {
         compute_root_layout(self, NodeId::from(root), available_space);
         if use_rounding {
             round_layout(self, NodeId::from(root))
@@ -160,10 +191,17 @@ impl takia::LayoutPartialTree for Tree {
         0.0
     }
 
-    fn compute_child_layout(&mut self, node_id: NodeId, inputs: takia::tree::LayoutInput) -> takia::tree::LayoutOutput {
+    fn compute_child_layout(
+        &mut self,
+        node_id: NodeId,
+        inputs: takia::tree::LayoutInput,
+    ) -> takia::tree::LayoutOutput {
         compute_cached_layout(self, node_id, inputs, |tree, node_id, inputs| {
             let node = &mut tree.nodes[usize::from(node_id)];
-            let font_metrics = FontMetrics { char_width: 10.0, char_height: 10.0 };
+            let font_metrics = FontMetrics {
+                char_width: 10.0,
+                char_height: 10.0,
+            };
 
             let mut output = match node.kind {
                 NodeKind::Flexbox => compute_flexbox_layout(tree, node_id, inputs),
@@ -191,7 +229,8 @@ impl takia::LayoutPartialTree for Tree {
                 ),
             };
 
-            // Lay out any out-of-flow (absolute/fixed) boxes for which this node is the containing block
+            // Lay out any out-of-flow (absolute/fixed) boxes for which this node is the containing
+            // block
             if inputs.run_mode == takia::RunMode::PerformLayout {
                 compute_oof_layout(tree, node_id, &mut output);
             }
@@ -216,17 +255,30 @@ impl takia::LayoutContainingBlock for Tree {
     }
 
     fn add_hoisted_children(&mut self, node_id: NodeId, hoisted: &[NodeId]) {
-        self.node_from_id_mut(node_id).hoisted_children.extend_from_slice(hoisted);
+        self.node_from_id_mut(node_id)
+            .hoisted_children
+            .extend_from_slice(hoisted);
     }
 }
 
 impl CacheTree for Tree {
-    fn cache_get(&self, node_id: NodeId, inputs: &takia::LayoutInput) -> Option<takia::LayoutOutput> {
+    fn cache_get(
+        &self,
+        node_id: NodeId,
+        inputs: &takia::LayoutInput,
+    ) -> Option<takia::LayoutOutput> {
         self.node_from_id(node_id).cache.get(inputs)
     }
 
-    fn cache_store(&mut self, node_id: NodeId, inputs: &takia::LayoutInput, layout_output: takia::LayoutOutput) {
-        self.node_from_id_mut(node_id).cache.store(inputs, layout_output)
+    fn cache_store(
+        &mut self,
+        node_id: NodeId,
+        inputs: &takia::LayoutInput,
+        layout_output: takia::LayoutOutput,
+    ) {
+        self.node_from_id_mut(node_id)
+            .cache
+            .store(inputs, layout_output)
     }
 
     fn cache_clear(&mut self, node_id: NodeId) {
@@ -319,12 +371,21 @@ fn main() -> Result<(), takia::TakiaError> {
 
     let text_node = Node::new_text(
         Style::default(),
-        TextContext { text_content: LOREM_IPSUM.into(), writing_mode: WritingMode::Horizontal },
+        TextContext {
+            text_content: LOREM_IPSUM.into(),
+            writing_mode: WritingMode::Horizontal,
+        },
     );
     let text_node_id = tree.add_node(text_node);
     tree.append_child(root_id, text_node_id);
 
-    let image_node = Node::new_image(Style::default(), ImageContext { width: 400.0, height: 300.0 });
+    let image_node = Node::new_image(
+        Style::default(),
+        ImageContext {
+            width: 400.0,
+            height: 300.0,
+        },
+    );
     let image_node_id = tree.add_node(image_node);
     tree.append_child(root_id, image_node_id);
 

@@ -2,13 +2,16 @@
 mod negative_available_space {
     use takia::prelude::*;
     use takia::{AvailableSpace, LayoutInput, LayoutOutput, NodeId};
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     /// Lays out a 20px wide container of the given display type with a single leaf whose
     /// horizontal margins (40px) exceed the container width. Returns the leaf's final width
     /// and every `LayoutInput` with a negative known dimension or available space that reached
     /// the leaf's measure function.
-    fn layout_with_oversized_margins(display: Display, flex_direction: FlexDirection) -> (f32, Vec<String>) {
+    fn layout_with_oversized_margins(
+        display: Display,
+        flex_direction: FlexDirection,
+    ) -> (f32, Vec<String>) {
         let mut takia = new_test_tree();
         let leaf = takia
             .new_leaf_with_context(
@@ -19,7 +22,10 @@ mod negative_available_space {
                         top: zero(),
                         bottom: zero(),
                     },
-                    size: Size { width: auto(), height: auto() },
+                    size: Size {
+                        width: auto(),
+                        height: auto(),
+                    },
                     ..Default::default()
                 },
                 TestNodeContext::zero(),
@@ -30,7 +36,10 @@ mod negative_available_space {
                 Style {
                     display,
                     flex_direction,
-                    size: Size { width: length(20.0), height: auto() },
+                    size: Size {
+                        width: length(20.0),
+                        height: auto(),
+                    },
                     grid_template_columns: vec![length(20.0)],
                     ..Default::default()
                 },
@@ -67,7 +76,10 @@ mod negative_available_space {
 
     fn assert_floored_at_zero(display: Display, flex_direction: FlexDirection) {
         let (leaf_width, negative_inputs) = layout_with_oversized_margins(display, flex_direction);
-        assert!(negative_inputs.is_empty(), "leaf received negative layout inputs: {negative_inputs:?}");
+        assert!(
+            negative_inputs.is_empty(),
+            "leaf received negative layout inputs: {negative_inputs:?}"
+        );
         assert_eq!(leaf_width, 0.0);
     }
 

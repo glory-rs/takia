@@ -1,11 +1,16 @@
+use std::fmt::Debug;
+use std::io::Write;
+use std::path::PathBuf;
+use std::str::FromStr;
+
 use roxmltree::Document;
-use std::{fmt::Debug, io::Write, path::PathBuf, str::FromStr};
+use takia::prelude::TakiaZero as _;
 use takia::{
-    prelude::TakiaZero as _, AlignContent, AlignItems, AlignSelf, AvailableSpace, CheapCloneStr, Dimension,
-    GridAutoTracks, GridTemplateComponent, GridTemplateTracks, JustifyContent, JustifyItems, LengthPercentage,
+    AlignContent, AlignItems, AlignSelf, AvailableSpace, CheapCloneStr, Dimension, GridAutoTracks,
+    GridTemplateComponent, GridTemplateTracks, JustifyContent, JustifyItems, LengthPercentage,
     LengthPercentageAuto, Line, NodeId, Point, PrintTree, Rect, Size, TakiaTree,
 };
-use takia_test_helpers::{test_measure_function, TestNodeContext};
+use takia_test_helpers::{TestNodeContext, test_measure_function};
 
 #[path = "./xml/mod.rs"]
 mod xml;
@@ -45,8 +50,13 @@ fn parse_track_list(input: &str) -> Vec<TrackListToken> {
             break;
         }
         if let Some(after_bracket) = rest.strip_prefix('[') {
-            let end = after_bracket.find(']').unwrap_or_else(|| panic!("unterminated line name group in {input:?}"));
-            let names = after_bracket[..end].split_whitespace().map(str::to_string).collect();
+            let end = after_bracket
+                .find(']')
+                .unwrap_or_else(|| panic!("unterminated line name group in {input:?}"));
+            let names = after_bracket[..end]
+                .split_whitespace()
+                .map(str::to_string)
+                .collect();
             tokens.push(TrackListToken::Names(names));
             rest = &after_bracket[end + 1..];
         } else {
@@ -68,28 +78,38 @@ fn track_lists_match(expected: &str, actual: &str) -> bool {
     let expected = parse_track_list(expected);
     let actual = parse_track_list(actual);
     expected.len() == actual.len()
-        && expected.iter().zip(actual.iter()).all(|(expected, actual)| match (expected, actual) {
-            (TrackListToken::Size(expected), TrackListToken::Size(actual)) => (expected - actual).abs() < 0.1,
-            (expected, actual) => expected == actual,
-        })
+        && expected
+            .iter()
+            .zip(actual.iter())
+            .all(|(expected, actual)| match (expected, actual) {
+                (TrackListToken::Size(expected), TrackListToken::Size(actual)) => {
+                    (expected - actual).abs() < 0.1
+                }
+                (expected, actual) => expected == actual,
+            })
 }
 
 impl PartialEq for OutputNode {
     fn eq(&self, other: &Self) -> bool {
         let scroll_size_matches = match (self.scroll_size, other.scroll_size) {
             (Some(expected), Some(actual)) => {
-                (expected.width - actual.width).abs() < 0.1 && (expected.height - actual.height).abs() < 0.1
+                (expected.width - actual.width).abs() < 0.1
+                    && (expected.height - actual.height).abs() < 0.1
             }
-            // Only assert scroll sizes when both the expectation and the computed value are available
+            // Only assert scroll sizes when both the expectation and the computed value are
+            // available
             _ => true,
         };
-        // Only assert resolved track lists when both the expectation and the computed value are available
-        let track_lists_match = |expected: &Option<String>, actual: &Option<String>| match (expected, actual) {
-            (Some(expected), Some(actual)) => track_lists_match(expected, actual),
-            _ => true,
-        };
+        // Only assert resolved track lists when both the expectation and the computed value are
+        // available
+        let track_lists_match =
+            |expected: &Option<String>, actual: &Option<String>| match (expected, actual) {
+                (Some(expected), Some(actual)) => track_lists_match(expected, actual),
+                _ => true,
+            };
         let resolved_rows_match = track_lists_match(&self.resolved_rows, &other.resolved_rows);
-        let resolved_columns_match = track_lists_match(&self.resolved_columns, &other.resolved_columns);
+        let resolved_columns_match =
+            track_lists_match(&self.resolved_columns, &other.resolved_columns);
         self.node_id == other.node_id
             && (self.location.x - other.location.x).abs() < 0.1
             && (self.location.y - other.location.y).abs() < 0.1
@@ -111,7 +131,12 @@ impl OutputNode {
         )
         .unwrap();
         if let Some(scroll_size) = self.scroll_size {
-            write!(w, " [scroll_w: {:<4} scroll_h: {:<4}]", scroll_size.width, scroll_size.height).unwrap();
+            write!(
+                w,
+                " [scroll_w: {:<4} scroll_h: {:<4}]",
+                scroll_size.width, scroll_size.height
+            )
+            .unwrap();
         }
         if let Some(resolved_rows) = &self.resolved_rows {
             write!(w, " [rows: {resolved_rows}]").unwrap();
@@ -127,9 +152,18 @@ impl OutputNode {
         print_node(out, self, false, String::new());
 
         /// Recursive function that prints each node in the tree
-        fn print_node(out: &mut impl Write, node: &OutputNode, has_sibling: bool, lines_string: String) {
+        fn print_node(
+            out: &mut impl Write,
+            node: &OutputNode,
+            has_sibling: bool,
+            lines_string: String,
+        ) {
             let num_children = node.children.len();
-            let fork_string = if has_sibling { "├── " } else { "└── " };
+            let fork_string = if has_sibling {
+                "├── "
+            } else {
+                "└── "
+            };
 
             write!(out, "{lines_string}{fork_string} {:?} ", node.node_id).unwrap();
             node.write_metrics(out);
@@ -177,9 +211,18 @@ fn run_xml_test(group: &str, name: &str) {
 
     let root = test.root_element();
     let use_rounding: bool = parse_or(root.attribute("use-rounding"), true);
-    let viewport = root.children().find(|node| node.has_tag_name("viewport")).unwrap();
-    let input = root.children().find(|node| node.has_tag_name("input")).unwrap();
-    let expectations = root.children().find(|node| node.has_tag_name("expectations")).unwrap();
+    let viewport = root
+        .children()
+        .find(|node| node.has_tag_name("viewport"))
+        .unwrap();
+    let input = root
+        .children()
+        .find(|node| node.has_tag_name("input"))
+        .unwrap();
+    let expectations = root
+        .children()
+        .find(|node| node.has_tag_name("expectations"))
+        .unwrap();
 
     let available_space = Size {
         width: parse_or(viewport.attribute("width"), AvailableSpace::MaxContent),
@@ -205,7 +248,8 @@ fn run_xml_test(group: &str, name: &str) {
     #[cfg(all(debug_assertions, feature = "std"))]
     let cache_mode_change_evictions = takia::tree::cache_mode_change_evictions();
 
-    tree.compute_layout_with_measure(root_node_id, available_space, test_measure_function).unwrap();
+    tree.compute_layout_with_measure(root_node_id, available_space, test_measure_function)
+        .unwrap();
 
     // The layout cache of a node only holds results computed with a single `sizing_mode` and
     // `vertical_margins_are_collapsible`, so laying a node out with more than one combination
@@ -250,7 +294,9 @@ fn construct_tree(
             .filter(|node| node.is_element())
             .zip(expected_x.children().filter(|node| node.is_element()))
         {
-            expected.children.push(construct_tree(child, child_expected_x, tree, Some(tnode)));
+            expected
+                .children
+                .push(construct_tree(child, child_expected_x, tree, Some(tnode)));
         }
         expected
     } else {
@@ -261,7 +307,9 @@ fn construct_tree(
         let tnode = tree.new_leaf(build_style(input)).unwrap();
         tree.set_node_context(
             tnode,
-            text_content.map(|text_content| TestNodeContext::ahem_text(text_content.to_string(), writing_mode)),
+            text_content.map(|text_content| {
+                TestNodeContext::ahem_text(text_content.to_string(), writing_mode)
+            }),
         )
         .unwrap();
 
@@ -278,12 +326,17 @@ fn parse_or_default<T: FromStr<Err: Debug> + Default>(input: Option<&str>) -> T 
 }
 
 fn parse_or<T: FromStr<Err: Debug>>(input: Option<&str>, fallback: T) -> T {
-    input.map(|input| input.parse().unwrap()).unwrap_or(fallback)
+    input
+        .map(|input| input.parse().unwrap())
+        .unwrap_or(fallback)
 }
 
-/// Parse an `align-self` / `justify-self` value, where `auto` (the default) is represented by `None`
+/// Parse an `align-self` / `justify-self` value, where `auto` (the default) is represented by
+/// `None`
 fn parse_self_alignment(input: Option<&str>) -> Option<AlignSelf> {
-    input.filter(|input| !input.trim().eq_ignore_ascii_case("auto")).map(|input| input.parse().unwrap())
+    input
+        .filter(|input| !input.trim().eq_ignore_ascii_case("auto"))
+        .map(|input| input.parse().unwrap())
 }
 
 fn maybe_parse<T: FromStr>(input: Option<&str>) -> Option<T> {
@@ -293,7 +346,10 @@ fn maybe_parse<T: FromStr>(input: Option<&str>) -> Option<T> {
 fn get_computed_expectations(tree: &TakiaTree<TestNodeContext>, node_id: NodeId) -> OutputNode {
     let layout = tree.get_final_layout(node_id);
     #[cfg(feature = "content_size")]
-    let scroll_size = Some(Size { width: layout.scroll_width(), height: layout.scroll_height() });
+    let scroll_size = Some(Size {
+        width: layout.scroll_width(),
+        height: layout.scroll_height(),
+    });
     #[cfg(not(feature = "content_size"))]
     let scroll_size = None;
     let (resolved_rows, resolved_columns) = get_resolved_track_lists(tree, node_id);
@@ -308,7 +364,9 @@ fn get_computed_expectations(tree: &TakiaTree<TestNodeContext>, node_id: NodeId)
     };
 
     for child_id in tree.children(node_id).unwrap() {
-        output.children.push(get_computed_expectations(tree, child_id));
+        output
+            .children
+            .push(get_computed_expectations(tree, child_id));
     }
 
     output
@@ -317,26 +375,35 @@ fn get_computed_expectations(tree: &TakiaTree<TestNodeContext>, node_id: NodeId)
 /// Get the resolved value of the grid-template-rows/grid-template-columns properties for grid
 /// containers, as exposed through [`takia::DetailedGridInfo`]
 #[cfg(all(feature = "grid", feature = "detailed_layout_info"))]
-fn get_resolved_track_lists(tree: &TakiaTree<TestNodeContext>, node_id: NodeId) -> (Option<String>, Option<String>) {
+fn get_resolved_track_lists(
+    tree: &TakiaTree<TestNodeContext>,
+    node_id: NodeId,
+) -> (Option<String>, Option<String>) {
     match tree.detailed_layout_info(node_id) {
-        takia::DetailedLayoutInfo::Grid(info) => {
-            (Some(info.grid_template_rows(1.0)), Some(info.grid_template_columns(1.0)))
-        }
+        takia::DetailedLayoutInfo::Grid(info) => (
+            Some(info.grid_template_rows(1.0)),
+            Some(info.grid_template_columns(1.0)),
+        ),
         takia::DetailedLayoutInfo::None => (None, None),
     }
 }
 
 #[cfg(not(all(feature = "grid", feature = "detailed_layout_info")))]
-fn get_resolved_track_lists(_tree: &TakiaTree<TestNodeContext>, _node_id: NodeId) -> (Option<String>, Option<String>) {
+fn get_resolved_track_lists(
+    _tree: &TakiaTree<TestNodeContext>,
+    _node_id: NodeId,
+) -> (Option<String>, Option<String>) {
     (None, None)
 }
 
 fn build_expectations(xnode: roxmltree::Node, node_id: NodeId) -> OutputNode {
-    let scroll_size =
-        match (maybe_parse(xnode.attribute("scroll_width")), maybe_parse(xnode.attribute("scroll_height"))) {
-            (Some(width), Some(height)) => Some(Size { width, height }),
-            _ => None,
-        };
+    let scroll_size = match (
+        maybe_parse(xnode.attribute("scroll_width")),
+        maybe_parse(xnode.attribute("scroll_height")),
+    ) {
+        (Some(width), Some(height)) => Some(Size { width, height }),
+        _ => None,
+    };
     OutputNode {
         node_id,
         location: Point {
@@ -446,7 +513,8 @@ fn build_style<S: CheapCloneStr>(xnode: roxmltree::Node) -> takia::Style<S> {
 
         // TODO
         grid_auto_rows: parse_or_default::<GridAutoTracks>(xnode.attribute("grid-auto-rows")).0,
-        grid_auto_columns: parse_or_default::<GridAutoTracks>(xnode.attribute("grid-auto-columns")).0,
+        grid_auto_columns: parse_or_default::<GridAutoTracks>(xnode.attribute("grid-auto-columns"))
+            .0,
         grid_template_areas: Default::default(),
 
         grid_row: Line {

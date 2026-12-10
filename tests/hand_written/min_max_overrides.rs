@@ -9,7 +9,10 @@ mod min_max_overrides {
 
         let child = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 min_size: Size {
                     width: LengthPercentageAuto::from_length(100.0),
                     height: LengthPercentageAuto::from_length(100.0),
@@ -25,11 +28,20 @@ mod min_max_overrides {
         takia
             .compute_layout(
                 child,
-                Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::Definite(100.0) },
+                Size {
+                    width: AvailableSpace::Definite(100.0),
+                    height: AvailableSpace::Definite(100.0),
+                },
             )
             .unwrap();
 
-        assert_eq!(takia.layout(child).unwrap().size, Size { width: 100.0, height: 100.0 });
+        assert_eq!(
+            takia.layout(child).unwrap().size,
+            Size {
+                width: 100.0,
+                height: 100.0
+            }
+        );
     }
 
     #[test]
@@ -38,7 +50,10 @@ mod min_max_overrides {
 
         let child = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 max_size: Size {
                     width: LengthPercentageAuto::from_length(10.0),
                     height: LengthPercentageAuto::from_length(10.0),
@@ -50,11 +65,20 @@ mod min_max_overrides {
         takia
             .compute_layout(
                 child,
-                Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::Definite(100.0) },
+                Size {
+                    width: AvailableSpace::Definite(100.0),
+                    height: AvailableSpace::Definite(100.0),
+                },
             )
             .unwrap();
 
-        assert_eq!(takia.layout(child).unwrap().size, Size { width: 10.0, height: 10.0 });
+        assert_eq!(
+            takia.layout(child).unwrap().size,
+            Size {
+                width: 10.0,
+                height: 10.0
+            }
+        );
     }
 
     #[test]
@@ -63,7 +87,10 @@ mod min_max_overrides {
 
         let child = takia
             .new_leaf(Style {
-                size: Size { width: Dimension::from_length(50.0), height: Dimension::from_length(50.0) },
+                size: Size {
+                    width: Dimension::from_length(50.0),
+                    height: Dimension::from_length(50.0),
+                },
                 min_size: Size {
                     width: LengthPercentageAuto::from_length(100.0),
                     height: LengthPercentageAuto::from_length(100.0),
@@ -75,10 +102,19 @@ mod min_max_overrides {
         takia
             .compute_layout(
                 child,
-                Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::Definite(100.0) },
+                Size {
+                    width: AvailableSpace::Definite(100.0),
+                    height: AvailableSpace::Definite(100.0),
+                },
             )
             .unwrap();
 
-        assert_eq!(takia.layout(child).unwrap().size, Size { width: 100.0, height: 100.0 });
+        assert_eq!(
+            takia.layout(child).unwrap().size,
+            Size {
+                width: 100.0,
+                height: 100.0
+            }
+        );
     }
 }

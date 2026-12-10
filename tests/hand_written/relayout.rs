@@ -6,7 +6,10 @@ fn relayout() {
     let mut takia = new_test_tree();
     let node1 = takia
         .new_leaf(takia::style::Style {
-            size: takia::geometry::Size { width: length(8.0), height: length(80.0) },
+            size: takia::geometry::Size {
+                width: length(8.0),
+                height: length(80.0),
+            },
             ..Default::default()
         })
         .unwrap();
@@ -14,8 +17,12 @@ fn relayout() {
         .new_with_children(
             takia::style::Style {
                 align_self: Some(takia::prelude::AlignSelf::CENTER),
-                size: takia::geometry::Size { width: Dimension::AUTO, height: Dimension::AUTO },
-                // size: takia::geometry::Size { width: Dimension::Percent(1.0), height: Dimension::Percent(1.0) },
+                size: takia::geometry::Size {
+                    width: Dimension::AUTO,
+                    height: Dimension::AUTO,
+                },
+                // size: takia::geometry::Size { width: Dimension::Percent(1.0), height:
+                // Dimension::Percent(1.0) },
                 ..Default::default()
             },
             &[node1],
@@ -36,7 +43,10 @@ fn relayout() {
     takia
         .compute_layout(
             node,
-            takia::geometry::Size { width: AvailableSpace::Definite(100f32), height: AvailableSpace::Definite(100f32) },
+            takia::geometry::Size {
+                width: AvailableSpace::Definite(100f32),
+                height: AvailableSpace::Definite(100f32),
+            },
         )
         .unwrap();
     let initial = takia.layout(node).unwrap().location;
@@ -62,13 +72,19 @@ fn relayout() {
 fn toggle_root_display_none() {
     let hidden_style = Style {
         display: Display::None,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     let flex_style = Style {
         display: Display::Flex,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
@@ -110,22 +126,44 @@ fn toggle_root_display_none_with_children() {
     let mut takia = new_test_tree();
 
     let child = takia
-        .new_leaf(Style { size: Size { width: length(800.0), height: length(100.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(800.0),
+                height: length(100.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
 
     let parent = takia
         .new_with_children(
-            Style { size: Size { width: length(800.0), height: length(100.0) }, ..Default::default() },
+            Style {
+                size: Size {
+                    width: length(800.0),
+                    height: length(100.0),
+                },
+                ..Default::default()
+            },
             &[child],
         )
         .unwrap();
 
-    let root = takia.new_with_children(Style::default(), &[parent]).unwrap();
+    let root = takia
+        .new_with_children(Style::default(), &[parent])
+        .unwrap();
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
     assert_eq!(takia.layout(child).unwrap().size.width, 800.0);
     assert_eq!(takia.layout(child).unwrap().size.height, 100.0);
 
-    takia.set_style(root, Style { display: Display::None, ..Default::default() }).unwrap();
+    takia
+        .set_style(
+            root,
+            Style {
+                display: Display::None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
     assert_eq!(takia.layout(child).unwrap().size.width, 0.0);
     assert_eq!(takia.layout(child).unwrap().size.height, 0.0);
@@ -142,20 +180,28 @@ fn toggle_root_display_none_with_children() {
 fn toggle_flex_child_display_none() {
     let hidden_style = Style {
         display: Display::None,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     let flex_style = Style {
         display: Display::Flex,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     // Setup
     let mut takia = new_test_tree();
     let node = takia.new_leaf(hidden_style.clone()).unwrap();
-    let root = takia.new_with_children(flex_style.clone(), &[node]).unwrap();
+    let root = takia
+        .new_with_children(flex_style.clone(), &[node])
+        .unwrap();
 
     // Layout 1 (None)
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
@@ -188,20 +234,28 @@ fn toggle_flex_child_display_none() {
 fn toggle_flex_container_display_none() {
     let hidden_style = Style {
         display: Display::None,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     let flex_style = Style {
         display: Display::Flex,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     // Setup
     let mut takia = new_test_tree();
     let node = takia.new_leaf(hidden_style.clone()).unwrap();
-    let root = takia.new_with_children(hidden_style.clone(), &[node]).unwrap();
+    let root = takia
+        .new_with_children(hidden_style.clone(), &[node])
+        .unwrap();
 
     // Layout 1 (None)
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
@@ -234,20 +288,28 @@ fn toggle_flex_container_display_none() {
 fn toggle_grid_child_display_none() {
     let hidden_style = Style {
         display: Display::None,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     let grid_style = Style {
         display: Display::Grid,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     // Setup
     let mut takia = new_test_tree();
     let node = takia.new_leaf(hidden_style.clone()).unwrap();
-    let root = takia.new_with_children(grid_style.clone(), &[node]).unwrap();
+    let root = takia
+        .new_with_children(grid_style.clone(), &[node])
+        .unwrap();
 
     // Layout 1 (None)
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
@@ -280,20 +342,28 @@ fn toggle_grid_child_display_none() {
 fn toggle_grid_container_display_none() {
     let hidden_style = Style {
         display: Display::None,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     let grid_style = Style {
         display: Display::Grid,
-        size: Size { width: length(100.0), height: length(100.0) },
+        size: Size {
+            width: length(100.0),
+            height: length(100.0),
+        },
         ..Default::default()
     };
 
     // Setup
     let mut takia = new_test_tree();
     let node = takia.new_leaf(hidden_style.clone()).unwrap();
-    let root = takia.new_with_children(hidden_style.clone(), &[node]).unwrap();
+    let root = takia
+        .new_with_children(hidden_style.clone(), &[node])
+        .unwrap();
 
     // Layout 1 (None)
     takia.compute_layout(root, Size::MAX_CONTENT).unwrap();
@@ -335,12 +405,22 @@ fn relayout_is_stable_with_rounding() {
     //     </div>
     // </div>
 
-    let inner =
-        takia.new_leaf(Style { min_size: Size { width: length(300.), height: auto() }, ..Default::default() }).unwrap();
+    let inner = takia
+        .new_leaf(Style {
+            min_size: Size {
+                width: length(300.),
+                height: auto(),
+            },
+            ..Default::default()
+        })
+        .unwrap();
     let wrapper = takia
         .new_with_children(
             Style {
-                size: Size { width: length(150.), height: auto() },
+                size: Size {
+                    width: length(150.),
+                    height: auto(),
+                },
                 justify_content: JustifyContent::END,
                 ..Default::default()
             },
@@ -350,9 +430,17 @@ fn relayout_is_stable_with_rounding() {
     let outer = takia
         .new_with_children(
             Style {
-                size: Size { width: percent(1.), height: auto() },
+                size: Size {
+                    width: percent(1.),
+                    height: auto(),
+                },
                 position: Position::Relative,
-                inset: Rect { left: length(1.5), right: auto(), top: auto(), bottom: auto() },
+                inset: Rect {
+                    left: length(1.5),
+                    right: auto(),
+                    top: auto(),
+                    bottom: auto(),
+                },
                 ..Default::default()
             },
             &[wrapper],
@@ -360,7 +448,13 @@ fn relayout_is_stable_with_rounding() {
         .unwrap();
     let root = takia
         .new_with_children(
-            Style { size: Size { width: length(1920.), height: length(1080.) }, ..Default::default() },
+            Style {
+                size: Size {
+                    width: length(1920.),
+                    height: length(1080.),
+                },
+                ..Default::default()
+            },
             &[outer],
         )
         .unwrap();
@@ -414,7 +508,10 @@ fn relayout_is_stable_with_rounding() {
         assert_eq!(initial_wrapper_layout.location.x, wrapper_layout.location.x);
         assert_eq!(initial_wrapper_layout.location.x, wrapper_layout.location.y);
         assert_eq!(initial_wrapper_layout.size.width, wrapper_layout.size.width);
-        assert_eq!(initial_wrapper_layout.size.height, wrapper_layout.size.height);
+        assert_eq!(
+            initial_wrapper_layout.size.height,
+            wrapper_layout.size.height
+        );
         let inner_layout = takia.layout(inner).unwrap();
         assert_eq!(initial_inner_layout.location.x, inner_layout.location.x);
         assert_eq!(initial_inner_layout.location.y, inner_layout.location.y);
@@ -424,8 +521,9 @@ fn relayout_is_stable_with_rounding() {
 }
 
 /// Lays out the tree that `build` makes with `before`, restyles the node that `build` returns first
-/// with `after` and lays the tree out again. Returns the unrounded layout of every node that `build`
-/// returns, alongside those of a fresh tree built with `after` directly. `build` returns the root last.
+/// with `after` and lays the tree out again. Returns the unrounded layout of every node that
+/// `build` returns, alongside those of a fresh tree built with `after` directly. `build` returns
+/// the root last.
 #[cfg(all(feature = "block_layout", feature = "flexbox"))]
 fn relayout_and_fresh(
     before: Style,
@@ -433,7 +531,9 @@ fn relayout_and_fresh(
     build: fn(&mut TakiaTree<takia_test_helpers::TestNodeContext>, Style) -> Vec<NodeId>,
 ) -> (Vec<takia::Layout>, Vec<takia::Layout>) {
     let layouts = |tree: &TakiaTree<takia_test_helpers::TestNodeContext>, ids: &[NodeId]| {
-        ids.iter().map(|&id| *tree.unrounded_layout(id)).collect::<Vec<_>>()
+        ids.iter()
+            .map(|&id| *tree.unrounded_layout(id))
+            .collect::<Vec<_>>()
     };
 
     let mut tree = new_test_tree();
@@ -445,7 +545,9 @@ fn relayout_and_fresh(
 
     let mut fresh = new_test_tree();
     let fresh_ids = build(&mut fresh, after);
-    fresh.compute_layout(*fresh_ids.last().unwrap(), Size::MAX_CONTENT).unwrap();
+    fresh
+        .compute_layout(*fresh_ids.last().unwrap(), Size::MAX_CONTENT)
+        .unwrap();
 
     (layouts(&tree, &ids), layouts(&fresh, &fresh_ids))
 }
@@ -459,20 +561,33 @@ fn relayout_and_fresh(
 /// ```
 ///
 /// The outer box then becomes `container`. The inner box's margin collapses through the middle box
-/// only while the middle box is in a block formatting context with its parent: as a flex or grid item
-/// the middle box establishes an independent formatting context, which contains the margin.
+/// only while the middle box is in a block formatting context with its parent: as a flex or grid
+/// item the middle box establishes an independent formatting context, which contains the margin.
 #[cfg(all(feature = "block_layout", feature = "flexbox"))]
 fn relayout_block_parent_as(container: Style) {
-    let size = Size { width: length(100.0), height: length(200.0) };
-    let block = Style { display: Display::Block, size, ..Default::default() };
+    let size = Size {
+        width: length(100.0),
+        height: length(200.0),
+    };
+    let block = Style {
+        display: Display::Block,
+        size,
+        ..Default::default()
+    };
     let container = Style { size, ..container };
 
     let (relaid, fresh) = relayout_and_fresh(block, container, |tree, root_style| {
         let inner = tree
             .new_leaf(Style {
                 display: Display::Block,
-                size: Size { width: auto(), height: length(10.0) },
-                margin: Rect { top: length(20.0), ..Rect::zero() },
+                size: Size {
+                    width: auto(),
+                    height: length(10.0),
+                },
+                margin: Rect {
+                    top: length(20.0),
+                    ..Rect::zero()
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -480,7 +595,10 @@ fn relayout_block_parent_as(container: Style) {
             .new_with_children(
                 Style {
                     display: Display::Block,
-                    size: Size { width: auto(), height: length(50.0) },
+                    size: Size {
+                        width: auto(),
+                        height: length(50.0),
+                    },
                     ..Default::default()
                 },
                 &[inner],
@@ -490,13 +608,20 @@ fn relayout_block_parent_as(container: Style) {
         vec![root, middle, inner, root]
     });
 
-    assert_eq!(fresh[1].location.y, 0.0, "the item is at the top of its container");
-    assert_eq!(fresh[2].location.y, 20.0, "the item contains its child's margin");
+    assert_eq!(
+        fresh[1].location.y, 0.0,
+        "the item is at the top of its container"
+    );
+    assert_eq!(
+        fresh[2].location.y, 20.0,
+        "the item contains its child's margin"
+    );
     assert_eq!(relaid, fresh);
 }
 
 /// A flex container lays its items out with `SizingMode::ContentSize` and without collapsible
-/// margins. The block container it was before used `SizingMode::InherentSize` and collapsible margins.
+/// margins. The block container it was before used `SizingMode::InherentSize` and collapsible
+/// margins.
 #[test]
 #[cfg(all(feature = "block_layout", feature = "flexbox"))]
 fn block_child_does_not_keep_collapsed_margin_as_flex_item() {
@@ -512,7 +637,10 @@ fn block_child_does_not_keep_collapsed_margin_as_flex_item() {
 #[test]
 #[cfg(all(feature = "block_layout", feature = "flexbox", feature = "grid"))]
 fn block_child_does_not_keep_collapsed_margin_as_grid_item() {
-    relayout_block_parent_as(Style { display: Display::Grid, ..Default::default() });
+    relayout_block_parent_as(Style {
+        display: Display::Grid,
+        ..Default::default()
+    });
 }
 
 /// ```html
@@ -529,30 +657,51 @@ fn block_child_does_not_keep_collapsed_margin_as_grid_item() {
 #[test]
 #[cfg(all(feature = "block_layout", feature = "flexbox", feature = "grid"))]
 fn flex_base_size_is_not_answered_by_an_inherent_size_measurement() {
-    let container =
-        |display| Style { display, size: Size { width: length(100.0), height: auto() }, ..Default::default() };
+    let container = |display| Style {
+        display,
+        size: Size {
+            width: length(100.0),
+            height: auto(),
+        },
+        ..Default::default()
+    };
 
-    let (relaid, fresh) = relayout_and_fresh(container(Display::Grid), container(Display::Flex), |tree, root_style| {
-        let first = tree
-            .new_leaf(Style {
-                display: Display::Grid,
-                flex_grow: 1.0,
-                size: Size { width: auto(), height: length(20.0) },
-                min_size: Size { width: length(40.0), height: auto() },
-                ..Default::default()
-            })
-            .unwrap();
-        let second = tree
-            .new_leaf(Style {
-                display: Display::Block,
-                flex_grow: 1.0,
-                size: Size { width: auto(), height: length(20.0) },
-                ..Default::default()
-            })
-            .unwrap();
-        let root = tree.new_with_children(root_style, &[first, second]).unwrap();
-        vec![root, first, second, root]
-    });
+    let (relaid, fresh) = relayout_and_fresh(
+        container(Display::Grid),
+        container(Display::Flex),
+        |tree, root_style| {
+            let first = tree
+                .new_leaf(Style {
+                    display: Display::Grid,
+                    flex_grow: 1.0,
+                    size: Size {
+                        width: auto(),
+                        height: length(20.0),
+                    },
+                    min_size: Size {
+                        width: length(40.0),
+                        height: auto(),
+                    },
+                    ..Default::default()
+                })
+                .unwrap();
+            let second = tree
+                .new_leaf(Style {
+                    display: Display::Block,
+                    flex_grow: 1.0,
+                    size: Size {
+                        width: auto(),
+                        height: length(20.0),
+                    },
+                    ..Default::default()
+                })
+                .unwrap();
+            let root = tree
+                .new_with_children(root_style, &[first, second])
+                .unwrap();
+            vec![root, first, second, root]
+        },
+    );
 
     assert_eq!(fresh[1].size.width, 50.0);
     assert_eq!(fresh[2].size.width, 50.0);
@@ -570,15 +719,23 @@ fn a_percentage_height_is_not_reused_after_its_containing_block_loses_its_height
     // percentage no longer resolves (CSS 2.1 §10.5) and it is 19px tall, not 53.32px.
     let block = |height| Style {
         display: Display::Block,
-        size: Size { width: Dimension::length(78.0), height },
+        size: Size {
+            width: Dimension::length(78.0),
+            height,
+        },
         ..Style::default()
     };
-    let (incremental, fresh) =
-        relayout_and_fresh(block(Dimension::length(62.0)), block(Dimension::auto()), |tree, middle_style| {
+    let (incremental, fresh) = relayout_and_fresh(
+        block(Dimension::length(62.0)),
+        block(Dimension::auto()),
+        |tree, middle_style| {
             let leaf = tree
                 .new_leaf(Style {
                     display: Display::Block,
-                    size: Size { width: Dimension::auto(), height: Dimension::length(19.0) },
+                    size: Size {
+                        width: Dimension::auto(),
+                        height: Dimension::length(19.0),
+                    },
                     ..Style::default()
                 })
                 .unwrap();
@@ -586,7 +743,10 @@ fn a_percentage_height_is_not_reused_after_its_containing_block_loses_its_height
                 .new_with_children(
                     Style {
                         display: Display::Flex,
-                        size: Size { width: Dimension::length(31.0), height: Dimension::percent(0.86) },
+                        size: Size {
+                            width: Dimension::length(31.0),
+                            height: Dimension::percent(0.86),
+                        },
                         ..Style::default()
                     },
                     &[leaf],
@@ -598,14 +758,18 @@ fn a_percentage_height_is_not_reused_after_its_containing_block_loses_its_height
                     Style {
                         display: Display::Flex,
                         flex_direction: FlexDirection::Column,
-                        size: Size { width: Dimension::length(78.0), height: Dimension::auto() },
+                        size: Size {
+                            width: Dimension::length(78.0),
+                            height: Dimension::auto(),
+                        },
                         ..Style::default()
                     },
                     &[middle],
                 )
                 .unwrap();
             vec![middle, item, leaf, root]
-        });
+        },
+    );
     assert_eq!(fresh[1].size.height, 19.0);
     assert_eq!(incremental, fresh);
 }

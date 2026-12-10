@@ -19,8 +19,8 @@ pub(crate) enum SizingKeywordResolution {
 ///
 /// - `stretch_size` is the size the item would take if stretched to fill the available space
 ///   (available space minus margins). Used by `fit-content` and `stretch`.
-/// - `percent_resolution_basis` is the size that percentages resolve against in this axis.
-///   Used by `fit-content(<percentage>)`.
+/// - `percent_resolution_basis` is the size that percentages resolve against in this axis. Used by
+///   `fit-content(<percentage>)`.
 ///
 /// Returns `None` if the size style is not a sizing keyword, or if it cannot
 /// be resolved in the current context (in which case it behaves as `auto`).
@@ -34,19 +34,26 @@ pub(crate) fn resolve_sizing_keyword(
     #[cfg(not(feature = "calc"))]
     let _ = &calc_resolver;
     match style.tag() {
-        CompactLength::MIN_CONTENT_TAG => Some(SizingKeywordResolution::Measure(AvailableSpace::MinContent)),
-        CompactLength::MAX_CONTENT_TAG => Some(SizingKeywordResolution::Measure(AvailableSpace::MaxContent)),
-        CompactLength::FIT_CONTENT_PX_TAG => {
-            Some(SizingKeywordResolution::Measure(AvailableSpace::Definite(style.value())))
+        CompactLength::MIN_CONTENT_TAG => {
+            Some(SizingKeywordResolution::Measure(AvailableSpace::MinContent))
         }
-        CompactLength::FIT_CONTENT_PERCENT_TAG => percent_resolution_basis
-            .map(|basis| SizingKeywordResolution::Measure(AvailableSpace::Definite(basis * style.value()))),
-        CompactLength::FIT_CONTENT_KEYWORD_TAG => {
-            stretch_size.map(|size| SizingKeywordResolution::Measure(AvailableSpace::Definite(size)))
+        CompactLength::MAX_CONTENT_TAG => {
+            Some(SizingKeywordResolution::Measure(AvailableSpace::MaxContent))
         }
+        CompactLength::FIT_CONTENT_PX_TAG => Some(SizingKeywordResolution::Measure(
+            AvailableSpace::Definite(style.value()),
+        )),
+        CompactLength::FIT_CONTENT_PERCENT_TAG => percent_resolution_basis.map(|basis| {
+            SizingKeywordResolution::Measure(AvailableSpace::Definite(basis * style.value()))
+        }),
+        CompactLength::FIT_CONTENT_KEYWORD_TAG => stretch_size
+            .map(|size| SizingKeywordResolution::Measure(AvailableSpace::Definite(size))),
         #[cfg(feature = "calc")]
         _ if style.is_fit_content_calc() => percent_resolution_basis.map(|basis| {
-            SizingKeywordResolution::Measure(AvailableSpace::Definite(calc_resolver(style.calc_value(), basis)))
+            SizingKeywordResolution::Measure(AvailableSpace::Definite(calc_resolver(
+                style.calc_value(),
+                basis,
+            )))
         }),
         CompactLength::STRETCH_TAG => stretch_size.map(SizingKeywordResolution::Exact),
         _ => None,
@@ -64,10 +71,10 @@ pub(crate) struct AbsoluteSizingKeywordsOutput {
 /// and `stretch`) on the size styles of an absolutely positioned item, filling in the
 /// corresponding `known_dimensions` axes.
 ///
-/// - `area_size` is the size of the item's containing block (which insets and percentages
-///   resolve against).
-/// - The stretch size in each axis is the containing block minus the item's insets and margins
-///   in that axis.
+/// - `area_size` is the size of the item's containing block (which insets and percentages resolve
+///   against).
+/// - The stretch size in each axis is the containing block minus the item's insets and margins in
+///   that axis.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_absolute_sizing_keywords(
     tree: &mut impl LayoutPartialTree,
@@ -99,16 +106,22 @@ pub(crate) fn resolve_absolute_sizing_keywords(
     };
 
     let keyword_width = if known_dimensions.width.is_none() {
-        resolve_sizing_keyword(size_style.width, Some(stretch_size.width), Some(area_size.width), |val, basis| {
-            tree.calc(val, basis)
-        })
+        resolve_sizing_keyword(
+            size_style.width,
+            Some(stretch_size.width),
+            Some(area_size.width),
+            |val, basis| tree.calc(val, basis),
+        )
     } else {
         None
     };
     let keyword_height = if known_dimensions.height.is_none() {
-        resolve_sizing_keyword(size_style.height, Some(stretch_size.height), Some(area_size.height), |val, basis| {
-            tree.calc(val, basis)
-        })
+        resolve_sizing_keyword(
+            size_style.height,
+            Some(stretch_size.height),
+            Some(area_size.height),
+            |val, basis| tree.calc(val, basis),
+        )
     } else {
         None
     };
@@ -125,7 +138,10 @@ pub(crate) fn resolve_absolute_sizing_keywords(
                 node,
                 Size::NONE,
                 area_size.map(Some),
-                Size { width: available_width, height: available_height },
+                Size {
+                    width: available_width,
+                    height: available_height,
+                },
                 sizing_mode,
                 Line::FALSE,
             );
@@ -139,7 +155,10 @@ pub(crate) fn resolve_absolute_sizing_keywords(
                         node,
                         *known_dimensions,
                         area_size.map(Some),
-                        Size { width: available_width, height: AvailableSpace::Definite(stretch_size.height) },
+                        Size {
+                            width: available_width,
+                            height: AvailableSpace::Definite(stretch_size.height),
+                        },
                         sizing_mode,
                         AbsoluteAxis::Horizontal,
                         Line::FALSE,

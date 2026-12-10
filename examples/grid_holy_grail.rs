@@ -24,24 +24,56 @@ fn main() -> Result<(), takia::TakiaError> {
     // Setup the grid
     let root_style = Style {
         display: Display::Grid,
-        size: Size { width: length(800.0), height: length(600.0) },
+        size: Size {
+            width: length(800.0),
+            height: length(600.0),
+        },
         grid_template_columns: vec![length(250.0), fr(1.0), length(250.0)],
         grid_template_rows: vec![length(150.0), fr(1.0), length(150.0)],
         ..default()
     };
 
     // Define the child nodes
-    let header = takia.new_leaf(Style { grid_row: line(1), grid_column: span(3), ..default() })?;
-    let left_sidebar = takia.new_leaf(Style { grid_row: line(2), grid_column: line(1), ..default() })?;
-    let content_area = takia.new_leaf(Style { grid_row: line(2), grid_column: line(2), ..default() })?;
-    let right_sidebar = takia.new_leaf(Style { grid_row: line(2), grid_column: line(3), ..default() })?;
-    let footer = takia.new_leaf(Style { grid_row: line(3), grid_column: span(3), ..default() })?;
+    let header = takia.new_leaf(Style {
+        grid_row: line(1),
+        grid_column: span(3),
+        ..default()
+    })?;
+    let left_sidebar = takia.new_leaf(Style {
+        grid_row: line(2),
+        grid_column: line(1),
+        ..default()
+    })?;
+    let content_area = takia.new_leaf(Style {
+        grid_row: line(2),
+        grid_column: line(2),
+        ..default()
+    })?;
+    let right_sidebar = takia.new_leaf(Style {
+        grid_row: line(2),
+        grid_column: line(3),
+        ..default()
+    })?;
+    let footer = takia.new_leaf(Style {
+        grid_row: line(3),
+        grid_column: span(3),
+        ..default()
+    })?;
 
     // Create the container with the children
-    let root = takia.new_with_children(root_style, &[header, left_sidebar, content_area, right_sidebar, footer])?;
+    let root = takia.new_with_children(
+        root_style,
+        &[header, left_sidebar, content_area, right_sidebar, footer],
+    )?;
 
     // Compute layout and print result
-    takia.compute_layout(root, Size { width: length(800.0), height: length(600.0) })?;
+    takia.compute_layout(
+        root,
+        Size {
+            width: length(800.0),
+            height: length(600.0),
+        },
+    )?;
     takia.print_tree(root);
 
     Ok(())

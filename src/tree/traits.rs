@@ -2,11 +2,18 @@
 //!
 //! ## Examples
 //!
-//! The following examples demonstrate end-to-end implementation of Takia's traits and usage of the low-level compute APIs:
+//! The following examples demonstrate end-to-end implementation of Takia's traits and usage of the
+//! low-level compute APIs:
 //!
-//!   - [custom_tree_vec](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_vec.rs) which implements a custom Takia tree using a `Vec` as an arena with NodeId's being index's into the Vec.
-//!   - [custom_tree_owned_partial](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_owned_partial.rs) which implements a custom Takia tree using directly owned children with NodeId's being index's into vec on parent node.
-//!   - [custom_tree_owned_unsafe](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_owned_unsafe.rs) which implements a custom Takia tree using directly owned children with NodeId's being pointers.
+//!   - [custom_tree_vec](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_vec.rs)
+//!     which implements a custom Takia tree using a `Vec` as an arena with NodeId's being index's
+//!     into the Vec.
+//!   - [custom_tree_owned_partial](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_owned_partial.rs)
+//!     which implements a custom Takia tree using directly owned children with NodeId's being
+//!     index's into vec on parent node.
+//!   - [custom_tree_owned_unsafe](https://github.com/DioxusLabs/taffy/blob/main/examples/custom_tree_owned_unsafe.rs)
+//!     which implements a custom Takia tree using directly owned children with NodeId's being
+//!     pointers.
 //!
 //! ## Overview
 //!
@@ -34,11 +41,13 @@
 //!
 //! ### TraversePartialTree and TraverseTree
 //! These traits are Takia's abstraction for downward tree traversal:
-//!  - [`TraversePartialTree`] allows access to a single container node, and it's immediate children. This is the only "traverse" trait that is required
-//!    for use of Takia's core layout algorithms (flexbox, grid, etc).
-//!  - [`TraverseTree`] is a marker trait which uses the same API signature as `TraversePartialTree`, but extends it with a guarantee that the child/children methods can be used to recurse
-//!    infinitely down the tree. It is required by the `RoundTree` and
-//!    the `PrintTree` traits.
+//!  - [`TraversePartialTree`] allows access to a single container node, and it's immediate
+//!    children. This is the only "traverse" trait that is required for use of Takia's core layout
+//!    algorithms (flexbox, grid, etc).
+//!  - [`TraverseTree`] is a marker trait which uses the same API signature as
+//!    `TraversePartialTree`, but extends it with a guarantee that the child/children methods can be
+//!    used to recurse infinitely down the tree. It is required by the `RoundTree` and the
+//!    `PrintTree` traits.
 //! ```rust
 //! # use takia::*;
 //! pub trait TraversePartialTree {
@@ -60,17 +69,20 @@
 //! pub trait TraverseTree: TraversePartialTree {}
 //! ```
 //!
-//! You must implement [`TraversePartialTree`] to access any of Takia's low-level API. If your tree implementation allows you to implement [`TraverseTree`] with
-//! the correct semantics (full recursive traversal is available) then you should.
+//! You must implement [`TraversePartialTree`] to access any of Takia's low-level API. If your tree
+//! implementation allows you to implement [`TraverseTree`] with the correct semantics (full
+//! recursive traversal is available) then you should.
 //!
 //! ### LayoutPartialTree
 //!
 //! **Requires:** `TraversePartialTree`<br />
 //! **Enables:** Flexbox, Grid, Block and Leaf layout algorithms from the [`crate::compute`] module
 //!
-//! Any type that implements [`LayoutPartialTree`] can be laid out using [Takia's algorithms](crate::compute)
+//! Any type that implements [`LayoutPartialTree`] can be laid out using [Takia's
+//! algorithms](crate::compute)
 //!
-//! Note that this trait extends [`TraversePartialTree`] (not [`TraverseTree`]). Takia's algorithm implementations have been designed such that they can be used for a laying out a single
+//! Note that this trait extends [`TraversePartialTree`] (not [`TraverseTree`]). Takia's algorithm
+//! implementations have been designed such that they can be used for a laying out a single
 //! node that only has access to it's immediate children.
 //!
 //! ```rust
@@ -94,10 +106,11 @@
 //!
 //! **Requires:** `TraverseTree`
 //!
-//! Trait used by the `round_layout` method which takes a tree of unrounded float-valued layouts and performs
-//! rounding to snap the values to the pixel grid.
+//! Trait used by the `round_layout` method which takes a tree of unrounded float-valued layouts and
+//! performs rounding to snap the values to the pixel grid.
 //!
-//! As indicated by it's dependence on `TraverseTree`, it required full recursive access to the tree.
+//! As indicated by it's dependence on `TraverseTree`, it required full recursive access to the
+//! tree.
 //!
 //! ```rust
 //! # use takia::*;
@@ -125,8 +138,13 @@
 //!     fn get_final_layout(&self, node_id: NodeId) -> Layout;
 //! }
 //! ```
-//!
-use super::{DetailedLayoutInfo, Layout, LayoutInput, LayoutOutput, NodeId, RequestedAxis, RunMode, SizingMode};
+use super::{
+    DetailedLayoutInfo, Layout, LayoutInput, LayoutOutput, NodeId, RequestedAxis, RunMode,
+    SizingMode,
+};
+use crate::CheapCloneStr;
+#[cfg(feature = "grid")]
+use crate::compute::grid::DetailedGridInfo;
 use crate::debug::debug_log;
 use crate::geometry::{AbsoluteAxis, Line, Size};
 use crate::style::{AvailableSpace, CoreStyle, OofItemStyle};
@@ -134,16 +152,13 @@ use crate::style::{AvailableSpace, CoreStyle, OofItemStyle};
 use crate::style::{FlexboxContainerStyle, FlexboxItemStyle};
 #[cfg(feature = "grid")]
 use crate::style::{GridContainerStyle, GridItemStyle};
-use crate::CheapCloneStr;
 #[cfg(feature = "block_layout")]
 use crate::{BlockContainerStyle, BlockContext, BlockItemStyle};
 
-#[cfg(feature = "grid")]
-use crate::compute::grid::DetailedGridInfo;
-
 /// Takia's abstraction for downward tree traversal.
 ///
-/// However, this trait does *not* require access to any node's other than a single container node's immediate children unless you also intend to implement `TraverseTree`.
+/// However, this trait does *not* require access to any node's other than a single container node's
+/// immediate children unless you also intend to implement `TraverseTree`.
 pub trait TraversePartialTree {
     /// Type representing an iterator of the children of a node
     type ChildIter<'a>: Iterator<Item = NodeId>
@@ -162,13 +177,16 @@ pub trait TraversePartialTree {
 
 /// A marker trait which extends `TraversePartialTree`
 ///
-/// Implementing this trait implies the additional guarantee that the child/children methods can be used to recurse
-/// infinitely down the tree. Is required by the `RoundTree` and the `PrintTree` traits.
+/// Implementing this trait implies the additional guarantee that the child/children methods can be
+/// used to recurse infinitely down the tree. Is required by the `RoundTree` and the `PrintTree`
+/// traits.
 pub trait TraverseTree: TraversePartialTree {}
 
-/// Any type that implements [`LayoutPartialTree`] can be laid out using [Takia's algorithms](crate::compute)
+/// Any type that implements [`LayoutPartialTree`] can be laid out using [Takia's
+/// algorithms](crate::compute)
 ///
-/// Note that this trait extends [`TraversePartialTree`] (not [`TraverseTree`]). Takia's algorithm implementations have been designed such that they can be used for a laying out a single
+/// Note that this trait extends [`TraversePartialTree`] (not [`TraverseTree`]). Takia's algorithm
+/// implementations have been designed such that they can be used for a laying out a single
 /// node that only has access to it's immediate children.
 pub trait LayoutPartialTree: TraversePartialTree {
     /// The style type representing the core container styles that all containers should have
@@ -218,14 +236,16 @@ pub trait LayoutContainingBlock: LayoutPartialTree {
 
     /// Get the style of an out-of-flow box being positioned by its containing block
     ///
-    /// Interpreted in the containing block's axes (see [`LayoutPartialTree::get_core_container_style`]).
+    /// Interpreted in the containing block's axes (see
+    /// [`LayoutPartialTree::get_core_container_style`]).
     fn get_oof_item_style(&self, node_id: NodeId) -> Self::OofItemStyle<'_>;
 
     /// Clear the list of out-of-flow (absolute/fixed) boxes whose containing block is `node_id`.
     ///
     /// This is called (exactly once) for each node laid out with `RunMode::PerformLayout`, before
-    /// the boxes it lays out are recorded with [`add_hoisted_children`](Self::add_hoisted_children),
-    /// so that lists recorded by previous layout runs do not persist.
+    /// the boxes it lays out are recorded with
+    /// [`add_hoisted_children`](Self::add_hoisted_children), so that lists recorded by previous
+    /// layout runs do not persist.
     fn clear_hoisted_children(&mut self, node_id: NodeId);
 
     /// Append to the list of out-of-flow boxes whose containing block is `node_id`.
@@ -254,7 +274,8 @@ pub trait LayoutContainingBlock: LayoutPartialTree {
     }
 }
 
-/// Trait used by the `compute_cached_layout` method which allows cached layout results to be stored and retrieved.
+/// Trait used by the `compute_cached_layout` method which allows cached layout results to be stored
+/// and retrieved.
 ///
 /// The `Cache` struct implements a per-node cache that is compatible with this trait.
 pub trait CacheTree {
@@ -268,10 +289,11 @@ pub trait CacheTree {
     fn cache_clear(&mut self, node_id: NodeId);
 }
 
-/// Trait used by the `round_layout` method which takes a tree of unrounded float-valued layouts and performs
-/// rounding to snap the values to the pixel grid.
+/// Trait used by the `round_layout` method which takes a tree of unrounded float-valued layouts and
+/// performs rounding to snap the values to the pixel grid.
 ///
-/// As indicated by it's dependence on `TraverseTree`, it required full recursive access to the tree.
+/// As indicated by it's dependence on `TraverseTree`, it required full recursive access to the
+/// tree.
 pub trait RoundTree: TraverseTree {
     /// Get the node's unrounded layout
     fn get_unrounded_layout(&self, node_id: NodeId) -> Layout;
@@ -294,7 +316,8 @@ pub trait RoundTree: TraverseTree {
 
 /// Trait used by the `print_tree` method which prints a debug representation
 ///
-/// As indicated by it's dependence on `TraverseTree`, it required full recursive access to the tree.
+/// As indicated by it's dependence on `TraverseTree`, it required full recursive access to the
+/// tree.
 pub trait PrintTree: TraverseTree {
     /// Get a debug label for the node (typically the type of node: flexbox, grid, text, image, etc)
     fn get_debug_label(&self, node_id: NodeId) -> &'static str;
@@ -346,9 +369,14 @@ pub trait LayoutGridContainer: LayoutPartialTree {
 
     /// Set the node's detailed grid information
     ///
-    /// Implementing this method is optional. Doing so allows you to access details about the the grid such as
-    /// the computed size of each grid track and the computed placement of each grid item.
-    fn set_detailed_grid_info(&mut self, _node_id: NodeId, _detailed_grid_info: DetailedGridInfo<Self::CustomIdent>) {
+    /// Implementing this method is optional. Doing so allows you to access details about the the
+    /// grid such as the computed size of each grid track and the computed placement of each grid
+    /// item.
+    fn set_detailed_grid_info(
+        &mut self,
+        _node_id: NodeId,
+        _detailed_grid_info: DetailedGridInfo<Self::CustomIdent>,
+    ) {
         debug_log!("LayoutGridContainer::set_detailed_grid_info called");
     }
 }
@@ -408,7 +436,10 @@ pub(crate) trait LayoutPartialTreeExt: LayoutPartialTree {
             node_id,
             LayoutInput {
                 known_dimensions,
-                known_dimensions_are_definite: Size { width: true, height: true },
+                known_dimensions_are_definite: Size {
+                    width: true,
+                    height: true,
+                },
                 parent_size,
                 available_space,
                 sizing_mode,
@@ -437,7 +468,10 @@ pub(crate) trait LayoutPartialTreeExt: LayoutPartialTree {
             node_id,
             LayoutInput {
                 known_dimensions,
-                known_dimensions_are_definite: Size { width: true, height: true },
+                known_dimensions_are_definite: Size {
+                    width: true,
+                    height: true,
+                },
                 parent_size,
                 available_space,
                 sizing_mode,
@@ -464,7 +498,10 @@ pub(crate) trait LayoutPartialTreeExt: LayoutPartialTree {
             node_id,
             LayoutInput {
                 known_dimensions,
-                known_dimensions_are_definite: Size { width: true, height: true },
+                known_dimensions_are_definite: Size {
+                    width: true,
+                    height: true,
+                },
                 parent_size,
                 available_space,
                 sizing_mode,

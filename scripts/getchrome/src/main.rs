@@ -8,7 +8,10 @@ use std::path::PathBuf;
 fn main() {
     env_logger::init();
 
-    let install_dir = std::env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(getchrome::default_install_dir);
+    let install_dir = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(getchrome::default_install_dir);
     let chrome = getchrome::download(&install_dir).expect("failed to download chrome-for-testing");
 
     println!("chrome-for-testing {}", chrome.version);

@@ -2,8 +2,8 @@ mod common {
     pub mod image;
     pub mod text;
 }
-use common::image::{image_measure_function, ImageContext};
-use common::text::{text_measure_function, FontMetrics, TextContext, WritingMode, LOREM_IPSUM};
+use common::image::{ImageContext, image_measure_function};
+use common::text::{FontMetrics, LOREM_IPSUM, TextContext, WritingMode, text_measure_function};
 use takia::prelude::*;
 
 enum NodeContext {
@@ -17,37 +17,60 @@ fn measure_function(
     node_context: Option<&mut NodeContext>,
     font_metrics: &FontMetrics,
 ) -> Size<f32> {
-    if let Size { width: Some(width), height: Some(height) } = known_dimensions {
+    if let Size {
+        width: Some(width),
+        height: Some(height),
+    } = known_dimensions
+    {
         return Size { width, height };
     }
 
     match node_context {
         None => Size::ZERO,
-        Some(NodeContext::Text(text_context)) => {
-            text_measure_function(known_dimensions, available_space, &*text_context, font_metrics)
+        Some(NodeContext::Text(text_context)) => text_measure_function(
+            known_dimensions,
+            available_space,
+            &*text_context,
+            font_metrics,
+        ),
+        Some(NodeContext::Image(image_context)) => {
+            image_measure_function(known_dimensions, image_context)
         }
-        Some(NodeContext::Image(image_context)) => image_measure_function(known_dimensions, image_context),
     }
 }
 
 fn main() -> Result<(), takia::TakiaError> {
     let mut takia: TakiaTree<NodeContext> = TakiaTree::new();
 
-    let font_metrics = FontMetrics { char_width: 10.0, char_height: 10.0 };
+    let font_metrics = FontMetrics {
+        char_width: 10.0,
+        char_height: 10.0,
+    };
 
     let text_node = takia.new_leaf_with_context(
         Style::default(),
-        NodeContext::Text(TextContext { text_content: LOREM_IPSUM.into(), writing_mode: WritingMode::Horizontal }),
+        NodeContext::Text(TextContext {
+            text_content: LOREM_IPSUM.into(),
+            writing_mode: WritingMode::Horizontal,
+        }),
     )?;
 
-    let image_node = takia
-        .new_leaf_with_context(Style::default(), NodeContext::Image(ImageContext { width: 400.0, height: 300.0 }))?;
+    let image_node = takia.new_leaf_with_context(
+        Style::default(),
+        NodeContext::Image(ImageContext {
+            width: 400.0,
+            height: 300.0,
+        }),
+    )?;
 
     let root = takia.new_with_children(
         Style {
             display: Display::Flex,
             flex_direction: FlexDirection::Column,
-            size: Size { width: length(200.0), height: auto() },
+            size: Size {
+                width: length(200.0),
+                height: auto(),
+            },
             ..Default::default()
         },
         &[text_node, image_node],
@@ -57,15 +80,21 @@ fn main() -> Result<(), takia::TakiaError> {
     takia.compute_layout_with_measure(
         root,
         Size::MAX_CONTENT,
-        // Note: this closure is a FnMut closure and can be used to borrow external context for the duration of layout
-        // For example, you may wish to borrow a global font registry and pass it into your text measuring function
+        // Note: this closure is a FnMut closure and can be used to borrow external context for the
+        // duration of layout For example, you may wish to borrow a global font registry and pass
+        // it into your text measuring function
         |inputs, _node_id, node_context, style| {
             takia::compute_leaf_layout(
                 inputs,
                 style,
                 |_, _| 0.0,
                 |known_dimensions, available_space| {
-                    measure_function(known_dimensions, available_space, node_context, &font_metrics)
+                    measure_function(
+                        known_dimensions,
+                        available_space,
+                        node_context,
+                        &font_metrics,
+                    )
                 },
             )
         },

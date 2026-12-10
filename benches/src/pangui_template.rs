@@ -23,23 +23,38 @@ pub struct BenchmarkSize {
 
 impl BenchmarkSize {
     pub fn pixels(v: f32) -> Self {
-        Self { value: v, mode: SizeMode::Pixels }
+        Self {
+            value: v,
+            mode: SizeMode::Pixels,
+        }
     }
 
     pub fn fit() -> Self {
-        Self { value: 1.0, mode: SizeMode::Fit }
+        Self {
+            value: 1.0,
+            mode: SizeMode::Fit,
+        }
     }
 
     pub fn expand(weight: f32) -> Self {
-        Self { value: weight, mode: SizeMode::Expand }
+        Self {
+            value: weight,
+            mode: SizeMode::Expand,
+        }
     }
 
     pub fn percentage(v: f32) -> Self {
-        Self { value: v, mode: SizeMode::Percentage }
+        Self {
+            value: v,
+            mode: SizeMode::Percentage,
+        }
     }
 
     pub fn ratio(v: f32) -> Self {
-        Self { value: v, mode: SizeMode::Ratio }
+        Self {
+            value: v,
+            mode: SizeMode::Ratio,
+        }
     }
 }
 
@@ -121,7 +136,12 @@ pub struct BenchmarkParser<'a> {
 
 impl<'a> BenchmarkParser<'a> {
     fn new(text: &'a str) -> Self {
-        Self { text, chars: text.chars().collect(), index: 0, line: 1 }
+        Self {
+            text,
+            chars: text.chars().collect(),
+            index: 0,
+            line: 1,
+        }
     }
 
     fn is_at_end(&self) -> bool {
@@ -188,7 +208,12 @@ impl<'a> BenchmarkParser<'a> {
             self.advance();
             Ok(())
         } else {
-            Err(format!("Line {}: Expected '{}', found {:?}", self.line, c, self.peek()))
+            Err(format!(
+                "Line {}: Expected '{}', found {:?}",
+                self.line,
+                c,
+                self.peek()
+            ))
         }
     }
 
@@ -248,7 +273,10 @@ impl<'a> BenchmarkParser<'a> {
                 self.advance();
                 if let Some(weight) = self.try_parse_float() {
                     if self.expect(')').is_ok() {
-                        return Some(BenchmarkSize { value: weight, mode: SizeMode::Fit });
+                        return Some(BenchmarkSize {
+                            value: weight,
+                            mode: SizeMode::Fit,
+                        });
                     }
                 }
                 return None;
@@ -524,7 +552,12 @@ impl<'a> BenchmarkParser<'a> {
 
     /// Returns an error for the current position in the template
     fn error<T>(&self, expected: &str) -> Result<T, String> {
-        Err(format!("Line {}: Expected {}, found {:?}", self.line, expected, self.peek()))
+        Err(format!(
+            "Line {}: Expected {}, found {:?}",
+            self.line,
+            expected,
+            self.peek()
+        ))
     }
 
     /// Parse a node: `.`-separated properties followed by a `{ ... }` block containing its children
@@ -551,7 +584,8 @@ impl<'a> BenchmarkParser<'a> {
         Ok(node)
     }
 
-    /// Parse nodes and `Repeat(N) { ... }` groups up to the `}` that closes the block containing them
+    /// Parse nodes and `Repeat(N) { ... }` groups up to the `}` that closes the block containing
+    /// them
     fn parse_children(&mut self, children: &mut Vec<LayoutNode>) -> Result<(), String> {
         loop {
             self.skip_whitespace_and_comments();
@@ -599,7 +633,10 @@ impl<'a> BenchmarkParser<'a> {
     }
 
     fn parse_test_case(&mut self, file_name: &str) -> Result<TestCase, String> {
-        let name = file_name.strip_suffix(".txt").unwrap_or(file_name).to_string();
+        let name = file_name
+            .strip_suffix(".txt")
+            .unwrap_or(file_name)
+            .to_string();
 
         self.skip_whitespace_and_comments();
 
@@ -617,7 +654,10 @@ impl<'a> BenchmarkParser<'a> {
             return self.error("'#' or the end of the file");
         }
 
-        Ok(TestCase { name, root_node: Some(root_node) })
+        Ok(TestCase {
+            name,
+            root_node: Some(root_node),
+        })
     }
 }
 

@@ -1,14 +1,16 @@
-//! `fit-content()` with a `calc()` limit. Takia stores the calc() as an opaque pointer which is resolved
-//! through `LayoutPartialTree::resolve_calc_value`, so these tests use a minimal custom tree whose calc
-//! values are `pct * basis + px`.
+//! `fit-content()` with a `calc()` limit. Takia stores the calc() as an opaque pointer which is
+//! resolved through `LayoutPartialTree::resolve_calc_value`, so these tests use a minimal custom
+//! tree whose calc values are `pct * basis + px`.
 #[cfg(all(feature = "calc", feature = "grid", feature = "block_layout"))]
 mod fit_content_calc {
+    use takia::prelude::*;
     use takia::{
-        compute_block_layout, compute_cached_layout, compute_grid_layout, compute_leaf_layout, compute_root_layout,
-        prelude::*, Cache, CacheTree, Layout, LayoutInput, LayoutOutput, Style,
+        Cache, CacheTree, Layout, LayoutInput, LayoutOutput, Style, compute_block_layout,
+        compute_cached_layout, compute_grid_layout, compute_leaf_layout, compute_root_layout,
     };
 
-    /// A calc() value of the form `pct * basis + px`. 8-byte aligned so that its address can be tagged.
+    /// A calc() value of the form `pct * basis + px`. 8-byte aligned so that its address can be
+    /// tagged.
     #[repr(align(8))]
     struct Calc {
         px: f32,
@@ -61,7 +63,15 @@ mod fit_content_calc {
         }
 
         fn leaf(min_width: f32, max_width: f32, height: f32, style: Style) -> Node {
-            Node::new(Kind::Leaf { min_width, max_width, height }, style, Vec::new())
+            Node::new(
+                Kind::Leaf {
+                    min_width,
+                    max_width,
+                    height,
+                },
+                style,
+                Vec::new(),
+            )
         }
 
         fn node_from_id(&self, node_id: NodeId) -> &Node {
@@ -128,16 +138,31 @@ mod fit_content_calc {
                 match node.kind {
                     Kind::Block => compute_block_layout(node, node_id, inputs, None),
                     Kind::Grid => compute_grid_layout(node, node_id, inputs),
-                    Kind::Leaf { min_width, max_width, height } => {
-                        compute_leaf_layout(inputs, &node.style, resolve_calc, |known_dimensions, available_space| {
-                            let width = known_dimensions.width.unwrap_or(match available_space.width {
-                                AvailableSpace::Definite(width) => width.clamp(min_width, max_width),
-                                AvailableSpace::MinContent => min_width,
-                                AvailableSpace::MaxContent => max_width,
-                            });
-                            Size { width, height: known_dimensions.height.unwrap_or(height) }
-                        })
-                    }
+                    Kind::Leaf {
+                        min_width,
+                        max_width,
+                        height,
+                    } => compute_leaf_layout(
+                        inputs,
+                        &node.style,
+                        resolve_calc,
+                        |known_dimensions, available_space| {
+                            let width =
+                                known_dimensions
+                                    .width
+                                    .unwrap_or(match available_space.width {
+                                        AvailableSpace::Definite(width) => {
+                                            width.clamp(min_width, max_width)
+                                        }
+                                        AvailableSpace::MinContent => min_width,
+                                        AvailableSpace::MaxContent => max_width,
+                                    });
+                            Size {
+                                width,
+                                height: known_dimensions.height.unwrap_or(height),
+                            }
+                        },
+                    ),
                 }
             })
         }
@@ -155,7 +180,9 @@ mod fit_content_calc {
             self.node_from_id_mut(node_id).hoisted_children.clear();
         }
         fn add_hoisted_children(&mut self, node_id: NodeId, hoisted: &[NodeId]) {
-            self.node_from_id_mut(node_id).hoisted_children.extend_from_slice(hoisted);
+            self.node_from_id_mut(node_id)
+                .hoisted_children
+                .extend_from_slice(hoisted);
         }
     }
 
@@ -163,8 +190,15 @@ mod fit_content_calc {
         fn cache_get(&self, node_id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
             self.node_from_id(node_id).cache.get(inputs)
         }
-        fn cache_store(&mut self, node_id: NodeId, inputs: &LayoutInput, layout_output: LayoutOutput) {
-            self.node_from_id_mut(node_id).cache.store(inputs, layout_output)
+        fn cache_store(
+            &mut self,
+            node_id: NodeId,
+            inputs: &LayoutInput,
+            layout_output: LayoutOutput,
+        ) {
+            self.node_from_id_mut(node_id)
+                .cache
+                .store(inputs, layout_output)
         }
         fn cache_clear(&mut self, node_id: NodeId) {
             self.node_from_id_mut(node_id).cache.clear();
@@ -205,16 +239,19 @@ mod fit_content_calc {
         }
     }
 
-    /// Mirrors WPT css/css-grid/grid-definition/fit-content-track-sizing.html (`calculatedArgument`):
-    /// a 300px tall grid with `grid-template-rows: fit-content(calc(10% + 5px))` and a 400px tall item
-    /// with `min-height: 0` sizes the row to 35px.
+    /// Mirrors WPT css/css-grid/grid-definition/fit-content-track-sizing.html
+    /// (`calculatedArgument`): a 300px tall grid with `grid-template-rows: fit-content(calc(10% +
+    /// 5px))` and a 400px tall item with `min-height: 0` sizes the row to 35px.
     #[test]
     fn grid_track_fit_content_calc_limit() {
         let mut root = Node::new(
             Kind::Grid,
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(300.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(300.0),
+                },
                 grid_template_rows: vec![fit_content(calc(5.0, 0.1))],
                 ..Default::default()
             },
@@ -222,7 +259,13 @@ mod fit_content_calc {
                 0.0,
                 0.0,
                 400.0,
-                Style { min_size: Size { width: auto(), height: length(0.0) }, ..Default::default() },
+                Style {
+                    min_size: Size {
+                        width: auto(),
+                        height: length(0.0),
+                    },
+                    ..Default::default()
+                },
             )],
         );
         root.compute_layout(Size::MAX_CONTENT);
@@ -230,7 +273,8 @@ mod fit_content_calc {
     }
 
     /// `width: fit-content(calc(10% + 70px))` on a block-level box in a 300px wide container is
-    /// `fit-content(100px)`: the max-content width clamped by the limit and floored by the min-content width.
+    /// `fit-content(100px)`: the max-content width clamped by the limit and floored by the
+    /// min-content width.
     #[test]
     fn block_item_fit_content_calc_width() {
         let limit = Dimension::fit_content_calc(calc(70.0, 0.1).into_raw().calc_value());
@@ -238,14 +282,23 @@ mod fit_content_calc {
             Kind::Block,
             Style {
                 display: Display::Block,
-                size: Size { width: length(300.0), height: auto() },
+                size: Size {
+                    width: length(300.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
             vec![Node::leaf(
                 50.0,
                 400.0,
                 10.0,
-                Style { size: Size { width: limit, height: auto() }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: limit,
+                        height: auto(),
+                    },
+                    ..Default::default()
+                },
             )],
         );
         root.compute_layout(Size::MAX_CONTENT);
@@ -262,37 +315,62 @@ mod fit_content_calc {
             Kind::Grid,
             Style {
                 display: Display::Grid,
-                size: Size { width: container_width, height: length(40.0) },
+                size: Size {
+                    width: container_width,
+                    height: length(40.0),
+                },
                 grid_template_columns: vec![column],
                 ..Default::default()
             },
             vec![Node::leaf(50.0, 150.0, 10.0, Style::default())],
         );
-        root.compute_layout(Size { width: available_width, height: AvailableSpace::MaxContent });
+        root.compute_layout(Size {
+            width: available_width,
+            height: AvailableSpace::MaxContent,
+        });
         (root.layout.size.width, root.children[0].layout.size.width)
     }
 
-    /// A calc() limit resolves to the same value as the equivalent length or percentage limit, including
-    /// when the container's width is indefinite (which re-runs track sizing against the container's own width).
+    /// A calc() limit resolves to the same value as the equivalent length or percentage limit,
+    /// including when the container's width is indefinite (which re-runs track sizing against the
+    /// container's own width).
     #[test]
     fn grid_track_fit_content_calc_matches_equivalent_length_and_percentage() {
         // Definite container: calc(20% + 10px) of 200px == 50px
-        let calc_result =
-            layout_single_column_grid(fit_content(calc(10.0, 0.2)), length(200.0), AvailableSpace::MaxContent);
-        let px_result = layout_single_column_grid(fit_content(length(50.0)), length(200.0), AvailableSpace::MaxContent);
+        let calc_result = layout_single_column_grid(
+            fit_content(calc(10.0, 0.2)),
+            length(200.0),
+            AvailableSpace::MaxContent,
+        );
+        let px_result = layout_single_column_grid(
+            fit_content(length(50.0)),
+            length(200.0),
+            AvailableSpace::MaxContent,
+        );
         assert_eq!(calc_result, px_result);
         assert_eq!(calc_result.1, 50.0);
 
         // Indefinite (shrink-to-fit) container: calc(50% + 0px) == 50%
-        for available_width in [AvailableSpace::Definite(200.0), AvailableSpace::MaxContent, AvailableSpace::MinContent]
-        {
-            let calc_result = layout_single_column_grid(fit_content(calc(0.0, 0.5)), auto(), available_width);
-            let pct_result = layout_single_column_grid(fit_content(percent(0.5)), auto(), available_width);
-            assert_eq!(calc_result, pct_result, "available width: {available_width:?}");
+        for available_width in [
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::MaxContent,
+            AvailableSpace::MinContent,
+        ] {
+            let calc_result =
+                layout_single_column_grid(fit_content(calc(0.0, 0.5)), auto(), available_width);
+            let pct_result =
+                layout_single_column_grid(fit_content(percent(0.5)), auto(), available_width);
+            assert_eq!(
+                calc_result, pct_result,
+                "available width: {available_width:?}"
+            );
         }
         // ... and the percentage really is resolved against the container's width
-        let (container_width, item_width) =
-            layout_single_column_grid(fit_content(calc(0.0, 0.5)), auto(), AvailableSpace::MaxContent);
+        let (container_width, item_width) = layout_single_column_grid(
+            fit_content(calc(0.0, 0.5)),
+            auto(),
+            AvailableSpace::MaxContent,
+        );
         assert_eq!(container_width, 150.0);
         assert_eq!(item_width, 75.0);
     }

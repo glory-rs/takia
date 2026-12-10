@@ -5,7 +5,9 @@
 fn main() {
     eprintln!();
     eprintln!("Error: Takia's benchmarks are contained in a separate crate");
-    eprintln!("Please run 'cargo bench' from within the 'benches' directory, or use the alias 'cargo xbench'");
+    eprintln!(
+        "Please run 'cargo bench' from within the 'benches' directory, or use the alias 'cargo xbench'"
+    );
     eprintln!();
     std::process::exit(1);
 }

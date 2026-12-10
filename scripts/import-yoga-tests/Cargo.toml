@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["Nico Burns"]
 edition = "2021"
 
-rust-version = "1.95"
+rust-version = "1.99"
 
 [dependencies]
 walkdir = "2.5.0"

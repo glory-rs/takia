@@ -1,31 +1,34 @@
 //! The layout benchmarks from PanGUI's "Layout rework and benchmarks" blog post
 //! (<https://www.pangui.io/blog/05-layout-rework-and-benchmarks/>).
 //!
-//! Each file in the `pangui` directory is one benchmark, written in PanGUI's benchmark template format.
-use criterion::measurement::WallTime;
-use criterion::{criterion_group, criterion_main, BenchmarkGroup, BenchmarkId, Criterion};
-use rand::Rng;
+//! Each file in the `pangui` directory is one benchmark, written in PanGUI's benchmark template
+//! format.
 use std::path::Path;
+
+use criterion::measurement::WallTime;
+use criterion::{BenchmarkGroup, BenchmarkId, Criterion, criterion_group, criterion_main};
+use rand::Rng;
 use takia::prelude::*;
 use takia::style::Style as TakiaStyle;
-
-use takia_benchmarks::pangui_template::{
-    parse_test_case, BenchmarkSize, FlowDirection, LayoutNode, SizeMode, WrapMode,
-};
-use takia_benchmarks::{bench_layout, benchmark_group, BuildTree, BuildTreeExt, GenStyle, TakiaTreeBuilder};
-
 #[cfg(feature = "cephal")]
 use takia_benchmarks::cephal_helpers::CephalTreeBuilder;
 #[cfg(feature = "morphorm")]
 use takia_benchmarks::morphorm_helpers::MorphormTree;
+use takia_benchmarks::pangui_template::{
+    BenchmarkSize, FlowDirection, LayoutNode, SizeMode, WrapMode, parse_test_case,
+};
 #[cfg(feature = "takia03")]
 use takia_benchmarks::takia_03_helpers::Takia03TreeBuilder;
 #[cfg(feature = "torin")]
 use takia_benchmarks::torin_helpers::TorinTree;
 #[cfg(feature = "yoga")]
 use takia_benchmarks::yoga_helpers::YogaTreeBuilder;
+use takia_benchmarks::{
+    BuildTree, BuildTreeExt, GenStyle, TakiaTreeBuilder, bench_layout, benchmark_group,
+};
 
-/// The size that the root node is laid out into along an axis in which it does not have a size in pixels
+/// The size that the root node is laid out into along an axis in which it does not have a size in
+/// pixels
 const DEFAULT_ROOT_SIZE: f32 = 1000.0;
 
 fn is_mode(size: &Option<BenchmarkSize>, mode: SizeMode) -> bool {
@@ -34,40 +37,77 @@ fn is_mode(size: &Option<BenchmarkSize>, mode: SizeMode) -> bool {
 
 fn dimension(size: &Option<BenchmarkSize>) -> Dimension {
     match size {
-        Some(BenchmarkSize { mode: SizeMode::Pixels, value }) => length(*value),
-        Some(BenchmarkSize { mode: SizeMode::Percentage, value }) => percent(*value),
-        // `Expand` is translated to `flex-grow` or `align-items: stretch`, and `Ratio` to `aspect-ratio`
-        Some(BenchmarkSize { mode: SizeMode::Fit | SizeMode::Expand | SizeMode::Ratio, .. }) | None => auto(),
+        Some(BenchmarkSize {
+            mode: SizeMode::Pixels,
+            value,
+        }) => length(*value),
+        Some(BenchmarkSize {
+            mode: SizeMode::Percentage,
+            value,
+        }) => percent(*value),
+        // `Expand` is translated to `flex-grow` or `align-items: stretch`, and `Ratio` to
+        // `aspect-ratio`
+        Some(BenchmarkSize {
+            mode: SizeMode::Fit | SizeMode::Expand | SizeMode::Ratio,
+            ..
+        })
+        | None => auto(),
     }
 }
 
 fn min_max_size(size: &Option<BenchmarkSize>, property: &str) -> LengthPercentageAuto {
     match size {
-        Some(BenchmarkSize { mode: SizeMode::Pixels, value }) => length(*value),
-        Some(BenchmarkSize { mode: SizeMode::Percentage, value }) => percent(*value),
-        Some(BenchmarkSize { mode, .. }) => panic!("{mode:?} is not supported as a value of {property}"),
+        Some(BenchmarkSize {
+            mode: SizeMode::Pixels,
+            value,
+        }) => length(*value),
+        Some(BenchmarkSize {
+            mode: SizeMode::Percentage,
+            value,
+        }) => percent(*value),
+        Some(BenchmarkSize { mode, .. }) => {
+            panic!("{mode:?} is not supported as a value of {property}")
+        }
         None => auto(),
     }
 }
 
-/// Translate a node of a PanGUI template into a flexbox style. `parent_is_row` is whether the parent of the
-/// node lays out its children horizontally.
+/// Translate a node of a PanGUI template into a flexbox style. `parent_is_row` is whether the
+/// parent of the node lays out its children horizontally.
 fn style(node: &LayoutNode, parent_is_row: bool) -> TakiaStyle {
-    let (main_size, main_min_size) =
-        if parent_is_row { (&node.width, &node.min_width) } else { (&node.height, &node.min_height) };
+    let (main_size, main_min_size) = if parent_is_row {
+        (&node.width, &node.min_width)
+    } else {
+        (&node.height, &node.min_height)
+    };
 
-    // A node which expands along the main axis of its parent shares out all of the space in the parent
-    // (`flex: <weight> 1 0` with a minimum size of 0, as PanGUI has no automatic minimum size). A node which
-    // has `Expand` as its minimum size grows from its own size (`flex: <weight> 0 auto`). A node which expands
-    // along the cross axis is stretched by `align-items`.
+    // A node which expands along the main axis of its parent shares out all of the space in the
+    // parent (`flex: <weight> 1 0` with a minimum size of 0, as PanGUI has no automatic minimum
+    // size). A node which has `Expand` as its minimum size grows from its own size (`flex: <weight>
+    // 0 auto`). A node which expands along the cross axis is stretched by `align-items`.
     let expands = is_mode(main_size, SizeMode::Expand);
     let (flex_grow, flex_shrink, flex_basis) = match (main_size, main_min_size) {
-        (Some(BenchmarkSize { mode: SizeMode::Expand, value }), _) => (*value, 1.0, length(0.0)),
-        (_, Some(BenchmarkSize { mode: SizeMode::Expand, value })) => (*value, 0.0, auto()),
+        (
+            Some(BenchmarkSize {
+                mode: SizeMode::Expand,
+                value,
+            }),
+            _,
+        ) => (*value, 1.0, length(0.0)),
+        (
+            _,
+            Some(BenchmarkSize {
+                mode: SizeMode::Expand,
+                value,
+            }),
+        ) => (*value, 0.0, auto()),
         _ => (0.0, 0.0, auto()),
     };
 
-    let mut min_size = Size { width: auto(), height: auto() };
+    let mut min_size = Size {
+        width: auto(),
+        height: auto(),
+    };
     if !(parent_is_row && is_mode(&node.min_width, SizeMode::Expand)) {
         min_size.width = min_max_size(&node.min_width, "MinWidth");
     }
@@ -84,8 +124,20 @@ fn style(node: &LayoutNode, parent_is_row: bool) -> TakiaStyle {
     }
 
     let aspect_ratio = match (&node.width, &node.height) {
-        (Some(BenchmarkSize { mode: SizeMode::Ratio, value }), _) => Some(*value),
-        (_, Some(BenchmarkSize { mode: SizeMode::Ratio, value })) => Some(1.0 / *value),
+        (
+            Some(BenchmarkSize {
+                mode: SizeMode::Ratio,
+                value,
+            }),
+            _,
+        ) => Some(*value),
+        (
+            _,
+            Some(BenchmarkSize {
+                mode: SizeMode::Ratio,
+                value,
+            }),
+        ) => Some(1.0 / *value),
         _ => None,
     };
 
@@ -100,14 +152,20 @@ fn style(node: &LayoutNode, parent_is_row: bool) -> TakiaStyle {
             Some(WrapMode::Auto) => FlexWrap::Wrap,
             Some(WrapMode::NoWrap) | None => FlexWrap::NoWrap,
         },
-        size: Size { width: dimension(&node.width), height: dimension(&node.height) },
+        size: Size {
+            width: dimension(&node.width),
+            height: dimension(&node.height),
+        },
         min_size,
         max_size: Size {
             width: min_max_size(&node.max_width, "MaxWidth"),
             height: min_max_size(&node.max_height, "MaxHeight"),
         },
         aspect_ratio,
-        gap: Size { width: gap, height: gap },
+        gap: Size {
+            width: gap,
+            height: gap,
+        },
         padding: Rect {
             left: length(node.padding_left.unwrap_or(0.0)),
             right: length(node.padding_right.unwrap_or(0.0)),
@@ -146,7 +204,10 @@ impl GenStyle<TakiaStyle> for RootStyle {
     }
 }
 
-fn build_children<R: Rng, B: BuildTree<R, RootStyle>>(builder: &mut B, parent: &LayoutNode) -> Vec<B::Node> {
+fn build_children<R: Rng, B: BuildTree<R, RootStyle>>(
+    builder: &mut B,
+    parent: &LayoutNode,
+) -> Vec<B::Node> {
     let parent_is_row = parent.flow_direction == Some(FlowDirection::Horizontal);
     parent
         .children
@@ -161,27 +222,36 @@ fn build_children<R: Rng, B: BuildTree<R, RootStyle>>(builder: &mut B, parent: &
 /// The size that the root node is laid out into: its own size in pixels where it has one
 fn root_size(size: &Option<BenchmarkSize>) -> f32 {
     match size {
-        Some(BenchmarkSize { mode: SizeMode::Pixels, value }) => *value,
+        Some(BenchmarkSize {
+            mode: SizeMode::Pixels,
+            value,
+        }) => *value,
         _ => DEFAULT_ROOT_SIZE,
     }
 }
 
 macro_rules! run_benchmark {
-    ($TreeBuilder: ty, $tree_builder_name: literal, $group: ident, $name: expr, $root: ident) => {
+    ($TreeBuilder:ty, $tree_builder_name:literal, $group:ident, $name:expr, $root:ident) => {
         let mut tree = None;
         $group.bench_function(BenchmarkId::new($name, $tree_builder_name), |b| {
             bench_layout(
                 b,
                 &mut tree,
                 || -> $TreeBuilder {
-                    // The root node has no parent. PanGUI's own translation treats it as the child of a column.
+                    // The root node has no parent. PanGUI's own translation treats it as the child
+                    // of a column.
                     let mut builder = <$TreeBuilder>::new(RootStyle(style(&$root, false)));
                     let children = build_children(&mut builder, &$root);
                     builder.set_root_children(&children);
                     builder
                 },
                 |builder| builder.mark_all_dirty(),
-                |builder| builder.compute_layout(Some(root_size(&$root.width)), Some(root_size(&$root.height))),
+                |builder| {
+                    builder.compute_layout(
+                        Some(root_size(&$root.width)),
+                        Some(root_size(&$root.height)),
+                    )
+                },
             )
         });
     };
@@ -200,7 +270,8 @@ macro_rules! benchmark_each_library {
     };
 }
 
-/// Benchmark the layout libraries which have their own translation of the templates, rather than from a Takia style.
+/// Benchmark the layout libraries which have their own translation of the templates, rather than
+/// from a Takia style.
 #[allow(unused_variables)]
 fn benchmark_native_libraries(group: &mut BenchmarkGroup<WallTime>, name: &str, root: &LayoutNode) {
     let (width, height) = (root_size(&root.width), root_size(&root.height));
@@ -209,7 +280,13 @@ fn benchmark_native_libraries(group: &mut BenchmarkGroup<WallTime>, name: &str, 
     if let Some(tree) = MorphormTree::new(root, width, height) {
         let mut tree = Some(tree);
         group.bench_function(BenchmarkId::new(name, "Morphorm"), |b| {
-            bench_layout(b, &mut tree, || unreachable!(), |_| {}, |tree| tree.compute_layout())
+            bench_layout(
+                b,
+                &mut tree,
+                || unreachable!(),
+                |_| {},
+                |tree| tree.compute_layout(),
+            )
         });
     }
 
@@ -217,7 +294,13 @@ fn benchmark_native_libraries(group: &mut BenchmarkGroup<WallTime>, name: &str, 
     if let Some(tree) = TorinTree::new(root, width, height) {
         let mut tree = Some(tree);
         group.bench_function(BenchmarkId::new(name, "Torin"), |b| {
-            bench_layout(b, &mut tree, || unreachable!(), |tree| tree.mark_all_dirty(), |tree| tree.compute_layout())
+            bench_layout(
+                b,
+                &mut tree,
+                || unreachable!(),
+                |tree| tree.mark_all_dirty(),
+                |tree| tree.compute_layout(),
+            )
         });
     }
 }
@@ -225,14 +308,18 @@ fn benchmark_native_libraries(group: &mut BenchmarkGroup<WallTime>, name: &str, 
 /// Read and parse every template in the `pangui` directory, in order of name
 fn templates() -> Vec<(String, LayoutNode)> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("pangui");
-    let mut paths: Vec<_> = std::fs::read_dir(&directory).unwrap().map(|entry| entry.unwrap().path()).collect();
+    let mut paths: Vec<_> = std::fs::read_dir(&directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
     paths.sort();
     paths
         .iter()
         .map(|path| {
             let file_name = path.file_name().unwrap().to_str().unwrap();
             let text = std::fs::read_to_string(path).unwrap();
-            let test_case = parse_test_case(file_name, &text).unwrap_or_else(|error| panic!("{file_name}: {error}"));
+            let test_case = parse_test_case(file_name, &text)
+                .unwrap_or_else(|error| panic!("{file_name}: {error}"));
             (test_case.name, test_case.root_node.unwrap())
         })
         .collect()

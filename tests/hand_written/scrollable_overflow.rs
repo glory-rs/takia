@@ -19,8 +19,15 @@ fn block_end_margins_do_not_extend_scrollable_overflow() {
                 let mut tree = new_test_tree();
                 let child = tree
                     .new_leaf(Style {
-                        size: Size { width: length(50.0), height: length(50.0) },
-                        margin: Rect { top: length(150.0), bottom: length(bottom_margin), ..zero() },
+                        size: Size {
+                            width: length(50.0),
+                            height: length(50.0),
+                        },
+                        margin: Rect {
+                            top: length(150.0),
+                            bottom: length(bottom_margin),
+                            ..zero()
+                        },
                         ..Default::default()
                     })
                     .unwrap();
@@ -29,9 +36,18 @@ fn block_end_margins_do_not_extend_scrollable_overflow() {
                         Style {
                             display: Display::Block,
                             direction,
-                            size: Size { width: length(200.0), height: length(200.0) },
-                            padding: Rect { bottom: length(padding), ..zero() },
-                            overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
+                            size: Size {
+                                width: length(200.0),
+                                height: length(200.0),
+                            },
+                            padding: Rect {
+                                bottom: length(padding),
+                                ..zero()
+                            },
+                            overflow: Point {
+                                x: Overflow::Scroll,
+                                y: Overflow::Scroll,
+                            },
                             ..Default::default()
                         },
                         &[child],
@@ -54,11 +70,18 @@ fn block_end_margins_do_not_extend_scrollable_overflow() {
 fn negative_margins_do_not_add_padding_to_overflow_edges() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         for direction in [Direction::Ltr, Direction::Rtl] {
-            for flex_direction in [FlexDirection::Row, FlexDirection::RowReverse, FlexDirection::ColumnReverse] {
+            for flex_direction in [
+                FlexDirection::Row,
+                FlexDirection::RowReverse,
+                FlexDirection::ColumnReverse,
+            ] {
                 let mut tree = new_test_tree();
                 let child = tree
                     .new_leaf(Style {
-                        size: Size { width: length(300.0), height: length(300.0) },
+                        size: Size {
+                            width: length(300.0),
+                            height: length(300.0),
+                        },
                         margin: Rect {
                             left: length(-100.0),
                             right: length(-100.0),
@@ -75,7 +98,10 @@ fn negative_margins_do_not_add_padding_to_overflow_edges() {
                             direction,
                             flex_direction,
                             box_sizing: BoxSizing::ContentBox,
-                            size: Size { width: length(80.0), height: length(80.0) },
+                            size: Size {
+                                width: length(80.0),
+                                height: length(80.0),
+                            },
                             padding: Rect {
                                 left: length(16.0),
                                 right: length(4.0),
@@ -88,7 +114,10 @@ fn negative_margins_do_not_add_padding_to_overflow_edges() {
                                 top: length(1.0),
                                 bottom: length(40.0),
                             },
-                            overflow: Point { x: Overflow::Hidden, y: Overflow::Hidden },
+                            overflow: Point {
+                                x: Overflow::Hidden,
+                                y: Overflow::Hidden,
+                            },
                             ..Default::default()
                         },
                         &[child],
@@ -99,16 +128,18 @@ fn negative_margins_do_not_add_padding_to_overflow_edges() {
                 let reversed_x = (direction == Direction::Rtl)
                     ^ (display == Display::Flex && flex_direction == FlexDirection::RowReverse);
                 let expected_width = (if reversed_x { 204.0 } else { 216.0 })
-                    - if display == Display::Flex && flex_direction != FlexDirection::ColumnReverse {
+                    - if display == Display::Flex && flex_direction != FlexDirection::ColumnReverse
+                    {
                         20.0
                     } else {
                         0.0
                     };
-                let expected_height = if display == Display::Flex && flex_direction == FlexDirection::ColumnReverse {
-                    188.0
-                } else {
-                    201.0
-                };
+                let expected_height =
+                    if display == Display::Flex && flex_direction == FlexDirection::ColumnReverse {
+                        188.0
+                    } else {
+                        201.0
+                    };
                 assert_eq!(
                     100.0 + layout.scroll_width(),
                     expected_width,
@@ -141,7 +172,10 @@ fn container_with_absolute_child(
                 top: length(0.0),
                 bottom: auto(),
             },
-            size: Size { width: length(CHILD), height: length(CHILD) },
+            size: Size {
+                width: length(CHILD),
+                height: length(CHILD),
+            },
             ..Default::default()
         })
         .unwrap();
@@ -151,8 +185,14 @@ fn container_with_absolute_child(
                 display,
                 direction,
                 position: Position::Relative,
-                size: Size { width: length(CONTAINER), height: length(CONTAINER) },
-                overflow: Point { x: overflow, y: overflow },
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
+                overflow: Point {
+                    x: overflow,
+                    y: overflow,
+                },
                 ..Default::default()
             },
             &[child],
@@ -167,9 +207,19 @@ fn container_with_absolute_child(
 fn wholly_unreachable_boxes_are_excluded_for_scroll_containers() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // Child entirely before the scroll origin (x from -100 to -50)
-        let layout = container_with_absolute_child(display, Overflow::Scroll, Direction::Ltr, Some(-100.0), None);
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Scroll,
+            Direction::Ltr,
+            Some(-100.0),
+            None,
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.rect(), Rect::ZERO, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.rect(),
+            Rect::ZERO,
+            "{display:?}"
+        );
         assert_eq!(layout.scroll_width(), 0.0, "{display:?}");
     }
 }
@@ -179,9 +229,19 @@ fn wholly_unreachable_boxes_contribute_to_non_scroll_containers() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // A box that is not a scroll container has no unreachable region of its own, so
         // start-side overflow is captured in its scrollable overflow rect.
-        let layout = container_with_absolute_child(display, Overflow::Visible, Direction::Ltr, Some(-100.0), None);
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Visible,
+            Direction::Ltr,
+            Some(-100.0),
+            None,
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.left(), -100.0, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.left(),
+            -100.0,
+            "{display:?}"
+        );
     }
 }
 
@@ -189,7 +249,13 @@ fn wholly_unreachable_boxes_contribute_to_non_scroll_containers() {
 fn partially_unreachable_boxes_are_clipped_at_the_normal_origin() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // Child straddling the scroll origin (x from -25 to 25): the unreachable part is clipped.
-        let layout = container_with_absolute_child(display, Overflow::Scroll, Direction::Ltr, Some(-25.0), None);
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Scroll,
+            Direction::Ltr,
+            Some(-25.0),
+            None,
+        );
 
         assert_eq!(layout.scrollable_overflow_rect.left(), 0.0, "{display:?}");
         assert_eq!(layout.scrollable_overflow_rect.right(), 25.0, "{display:?}");
@@ -202,9 +268,19 @@ fn partially_unreachable_boxes_are_clipped_at_the_normal_origin() {
 fn end_side_overflow_is_captured_and_scrollable() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // Child extending past the end edge (x from 200 to 250)
-        let layout = container_with_absolute_child(display, Overflow::Scroll, Direction::Ltr, Some(CONTAINER), None);
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Scroll,
+            Direction::Ltr,
+            Some(CONTAINER),
+            None,
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.right(), CONTAINER + CHILD, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.right(),
+            CONTAINER + CHILD,
+            "{display:?}"
+        );
         assert_eq!(layout.scroll_width(), CHILD, "{display:?}");
     }
 }
@@ -216,8 +292,16 @@ fn absolute_only_containers_include_scroll_container_end_padding() {
         let abs = tree
             .new_leaf(Style {
                 position: Position::Absolute,
-                inset: Rect { left: length(0.0), right: auto(), top: length(0.0), bottom: auto() },
-                size: Size { width: length(5.0), height: length(5.0) },
+                inset: Rect {
+                    left: length(0.0),
+                    right: auto(),
+                    top: length(0.0),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(5.0),
+                    height: length(5.0),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -226,9 +310,20 @@ fn absolute_only_containers_include_scroll_container_end_padding() {
                 Style {
                     display,
                     position: Position::Relative,
-                    overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
-                    padding: Rect { left: length(0.0), right: length(20.0), top: length(0.0), bottom: length(30.0) },
-                    size: Size { width: length(CONTAINER), height: length(CONTAINER) },
+                    overflow: Point {
+                        x: Overflow::Scroll,
+                        y: Overflow::Scroll,
+                    },
+                    padding: Rect {
+                        left: length(0.0),
+                        right: length(20.0),
+                        top: length(0.0),
+                        bottom: length(30.0),
+                    },
+                    size: Size {
+                        width: length(CONTAINER),
+                        height: length(CONTAINER),
+                    },
                     ..Default::default()
                 },
                 &[abs],
@@ -239,7 +334,11 @@ fn absolute_only_containers_include_scroll_container_end_padding() {
         let layout = tree.layout(node).unwrap();
 
         assert_eq!(layout.scrollable_overflow_rect.right(), 20.0, "{display:?}");
-        assert_eq!(layout.scrollable_overflow_rect.bottom(), 30.0, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.bottom(),
+            30.0,
+            "{display:?}"
+        );
     }
 }
 
@@ -249,8 +348,16 @@ fn nested_overflow_layout(display: Display, child_overflow: Point<Overflow>) -> 
     let grandchild = tree
         .new_leaf(Style {
             position: Position::Absolute,
-            inset: Rect { left: length(0.0), right: auto(), top: length(CONTAINER), bottom: auto() },
-            size: Size { width: length(CHILD), height: length(CHILD) },
+            inset: Rect {
+                left: length(0.0),
+                right: auto(),
+                top: length(CONTAINER),
+                bottom: auto(),
+            },
+            size: Size {
+                width: length(CHILD),
+                height: length(CHILD),
+            },
             ..Default::default()
         })
         .unwrap();
@@ -259,7 +366,10 @@ fn nested_overflow_layout(display: Display, child_overflow: Point<Overflow>) -> 
             Style {
                 display,
                 position: Position::Relative,
-                size: Size { width: length(CONTAINER), height: length(CONTAINER) },
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
                 overflow: child_overflow,
                 ..Default::default()
             },
@@ -268,7 +378,14 @@ fn nested_overflow_layout(display: Display, child_overflow: Point<Overflow>) -> 
         .unwrap();
     let node = tree
         .new_with_children(
-            Style { display, size: Size { width: length(CONTAINER), height: length(CONTAINER) }, ..Default::default() },
+            Style {
+                display,
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
+                ..Default::default()
+            },
             &[child],
         )
         .unwrap();
@@ -282,9 +399,19 @@ fn scroll_container_in_one_axis_clips_both_axes() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // `Hidden`/`Scroll` in either axis makes the child a scroll container, which clips
         // overflow in both axes: the grandchild's y overflow must not propagate.
-        let layout = nested_overflow_layout(display, Point { x: Overflow::Hidden, y: Overflow::Visible });
+        let layout = nested_overflow_layout(
+            display,
+            Point {
+                x: Overflow::Hidden,
+                y: Overflow::Visible,
+            },
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.bottom(), CONTAINER, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.bottom(),
+            CONTAINER,
+            "{display:?}"
+        );
     }
 }
 
@@ -293,9 +420,19 @@ fn clip_in_one_axis_does_not_clip_the_other() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // `Clip` does not establish a scroll container: overflow in the other (visible) axis
         // still propagates.
-        let layout = nested_overflow_layout(display, Point { x: Overflow::Clip, y: Overflow::Visible });
+        let layout = nested_overflow_layout(
+            display,
+            Point {
+                x: Overflow::Clip,
+                y: Overflow::Visible,
+            },
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.bottom(), CONTAINER + CHILD, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.bottom(),
+            CONTAINER + CHILD,
+            "{display:?}"
+        );
     }
 }
 
@@ -304,10 +441,20 @@ fn wholly_unreachable_boxes_are_excluded_for_rtl_scroll_containers() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // In RTL the scroll origin is the top-right corner: a child entirely past the
         // *right* edge is wholly unreachable.
-        let layout = container_with_absolute_child(display, Overflow::Scroll, Direction::Rtl, None, Some(-100.0));
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Scroll,
+            Direction::Rtl,
+            None,
+            Some(-100.0),
+        );
 
         assert_eq!(layout.scrollable_overflow_rect.left(), 0.0, "{display:?}");
-        assert_eq!(layout.scrollable_overflow_rect.is_reversed(), Point { x: true, y: false }, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.is_reversed(),
+            Point { x: true, y: false },
+            "{display:?}"
+        );
         assert_eq!(layout.scroll_width(), 0.0, "{display:?}");
     }
 }
@@ -316,20 +463,42 @@ fn wholly_unreachable_boxes_are_excluded_for_rtl_scroll_containers() {
 fn end_side_overflow_is_captured_for_rtl_scroll_containers() {
     for display in [Display::Block, Display::Flex, Display::Grid] {
         // In RTL, overflow past the *left* edge is reachable end-side overflow.
-        let layout = container_with_absolute_child(display, Overflow::Scroll, Direction::Rtl, Some(-CHILD), None);
+        let layout = container_with_absolute_child(
+            display,
+            Overflow::Scroll,
+            Direction::Rtl,
+            Some(-CHILD),
+            None,
+        );
 
-        assert_eq!(layout.scrollable_overflow_rect.left(), -CHILD, "{display:?}");
+        assert_eq!(
+            layout.scrollable_overflow_rect.left(),
+            -CHILD,
+            "{display:?}"
+        );
         assert_eq!(layout.scroll_width(), CHILD, "{display:?}");
     }
 }
 
-fn flex_overflow_layout(direction: Direction, flex_direction: FlexDirection, wrap: FlexWrap, absolute: bool) -> Layout {
+fn flex_overflow_layout(
+    direction: Direction,
+    flex_direction: FlexDirection,
+    wrap: FlexWrap,
+    absolute: bool,
+) -> Layout {
     let mut tree = new_test_tree();
     let child = tree
         .new_leaf(Style {
-            position: if absolute { Position::Absolute } else { Position::Relative },
+            position: if absolute {
+                Position::Absolute
+            } else {
+                Position::Relative
+            },
             flex_shrink: 0.0,
-            size: Size { width: length(300.0), height: length(300.0) },
+            size: Size {
+                width: length(300.0),
+                height: length(300.0),
+            },
             ..Default::default()
         })
         .unwrap();
@@ -341,8 +510,14 @@ fn flex_overflow_layout(direction: Direction, flex_direction: FlexDirection, wra
                 flex_direction,
                 flex_wrap: wrap,
                 position: Position::Relative,
-                overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
-                size: Size { width: length(CONTAINER), height: length(CONTAINER) },
+                overflow: Point {
+                    x: Overflow::Scroll,
+                    y: Overflow::Scroll,
+                },
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
                 ..Default::default()
             },
             &[child],
@@ -355,26 +530,49 @@ fn flex_overflow_layout(direction: Direction, flex_direction: FlexDirection, wra
 #[test]
 fn flex_reversed_origins_include_negative_overflow() {
     for direction in [Direction::Ltr, Direction::Rtl] {
-        for flex_direction in
-            [FlexDirection::Row, FlexDirection::RowReverse, FlexDirection::Column, FlexDirection::ColumnReverse]
-        {
+        for flex_direction in [
+            FlexDirection::Row,
+            FlexDirection::RowReverse,
+            FlexDirection::Column,
+            FlexDirection::ColumnReverse,
+        ] {
             for wrap in [FlexWrap::NoWrap, FlexWrap::WrapReverse] {
                 // Exercise the same origins for in-flow and absolutely positioned flex children.
                 for absolute in [false, true] {
                     let layout = flex_overflow_layout(direction, flex_direction, wrap, absolute);
-                    let main_reversed =
-                        matches!(flex_direction, FlexDirection::RowReverse | FlexDirection::ColumnReverse);
-                    let (x, y) = if matches!(flex_direction, FlexDirection::Row | FlexDirection::RowReverse) {
+                    let main_reversed = matches!(
+                        flex_direction,
+                        FlexDirection::RowReverse | FlexDirection::ColumnReverse
+                    );
+                    let (x, y) = if matches!(
+                        flex_direction,
+                        FlexDirection::Row | FlexDirection::RowReverse
+                    ) {
                         (main_reversed, wrap == FlexWrap::WrapReverse)
                     } else {
                         (wrap == FlexWrap::WrapReverse, main_reversed)
                     };
-                    let reversed = Point { x: x ^ direction.is_rtl(), y };
+                    let reversed = Point {
+                        x: x ^ direction.is_rtl(),
+                        y,
+                    };
                     let context = (direction, flex_direction, wrap, absolute);
-                    assert_eq!(layout.scrollable_overflow_rect.is_reversed(), reversed, "{context:?}");
+                    assert_eq!(
+                        layout.scrollable_overflow_rect.is_reversed(),
+                        reversed,
+                        "{context:?}"
+                    );
                     let overflow = layout.scrollable_overflow_rect;
-                    assert_eq!(overflow.left(), if reversed.x { -100.0 } else { 0.0 }, "{context:?}");
-                    assert_eq!(overflow.top(), if reversed.y { -100.0 } else { 0.0 }, "{context:?}");
+                    assert_eq!(
+                        overflow.left(),
+                        if reversed.x { -100.0 } else { 0.0 },
+                        "{context:?}"
+                    );
+                    assert_eq!(
+                        overflow.top(),
+                        if reversed.y { -100.0 } else { 0.0 },
+                        "{context:?}"
+                    );
                     assert_eq!(layout.scroll_width(), 100.0, "{context:?}");
                     assert_eq!(layout.scroll_height(), 100.0, "{context:?}");
                 }
@@ -392,7 +590,10 @@ fn wrap_reverse_lines_overflow_above_the_scrollport() {
             children.push(
                 tree.new_leaf(Style {
                     flex_shrink: 0.0,
-                    size: Size { width: length(100.0), height: length(100.0) },
+                    size: Size {
+                        width: length(100.0),
+                        height: length(100.0),
+                    },
                     ..Default::default()
                 })
                 .unwrap(),
@@ -404,8 +605,14 @@ fn wrap_reverse_lines_overflow_above_the_scrollport() {
                     display: Display::Flex,
                     direction,
                     flex_wrap: FlexWrap::WrapReverse,
-                    size: Size { width: length(200.0), height: length(100.0) },
-                    overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(100.0),
+                    },
+                    overflow: Point {
+                        x: Overflow::Scroll,
+                        y: Overflow::Scroll,
+                    },
                     ..Default::default()
                 },
                 &children,
@@ -415,7 +622,13 @@ fn wrap_reverse_lines_overflow_above_the_scrollport() {
         let layout = tree.layout(node).unwrap();
         assert_eq!(tree.layout(children[2]).unwrap().location.y, -100.0);
         assert_eq!(layout.scrollable_overflow_rect.top(), -100.0);
-        assert_eq!(layout.scrollable_overflow_rect.is_reversed(), Point { x: direction.is_rtl(), y: true });
+        assert_eq!(
+            layout.scrollable_overflow_rect.is_reversed(),
+            Point {
+                x: direction.is_rtl(),
+                y: true
+            }
+        );
         assert_eq!(layout.scroll_height(), 100.0);
     }
 }
@@ -431,15 +644,24 @@ fn empty_scroll_ranges_and_visible_container_origins() {
                     direction: Direction::Rtl,
                     flex_direction: FlexDirection::ColumnReverse,
                     flex_wrap: FlexWrap::WrapReverse,
-                    size: Size { width: length(CONTAINER), height: length(CONTAINER) },
-                    overflow: Point { x: overflow, y: overflow },
+                    size: Size {
+                        width: length(CONTAINER),
+                        height: length(CONTAINER),
+                    },
+                    overflow: Point {
+                        x: overflow,
+                        y: overflow,
+                    },
                     ..Default::default()
                 })
                 .unwrap();
             tree.compute_layout(node, Size::MAX_CONTENT).unwrap();
             let layout = tree.layout(node).unwrap();
             if overflow == Overflow::Visible {
-                assert_eq!(layout.scrollable_overflow_rect.is_reversed(), Point { x: false, y: false });
+                assert_eq!(
+                    layout.scrollable_overflow_rect.is_reversed(),
+                    Point { x: false, y: false }
+                );
             }
             assert_eq!(layout.scroll_width(), 0.0);
             assert_eq!(layout.scroll_height(), 0.0);
@@ -453,7 +675,10 @@ fn negative_overflow_is_preserved_for_visible_flex_containers() {
     let child = tree
         .new_leaf(Style {
             flex_shrink: 0.0,
-            size: Size { width: length(300.0), height: length(300.0) },
+            size: Size {
+                width: length(300.0),
+                height: length(300.0),
+            },
             ..Default::default()
         })
         .unwrap();
@@ -463,7 +688,10 @@ fn negative_overflow_is_preserved_for_visible_flex_containers() {
                 display: Display::Flex,
                 flex_direction: FlexDirection::ColumnReverse,
                 flex_wrap: FlexWrap::WrapReverse,
-                size: Size { width: length(CONTAINER), height: length(CONTAINER) },
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
                 ..Default::default()
             },
             &[child],
@@ -491,7 +719,10 @@ fn reversed_flex_origins_clip_unreachable_absolute_overflow() {
                         right: auto(),
                         bottom: auto(),
                     },
-                    size: Size { width: length(CHILD), height: length(CHILD) },
+                    size: Size {
+                        width: length(CHILD),
+                        height: length(CHILD),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
@@ -501,8 +732,14 @@ fn reversed_flex_origins_clip_unreachable_absolute_overflow() {
                         display: Display::Flex,
                         flex_direction,
                         position: Position::Relative,
-                        size: Size { width: length(CONTAINER), height: length(CONTAINER) },
-                        overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
+                        size: Size {
+                            width: length(CONTAINER),
+                            height: length(CONTAINER),
+                        },
+                        overflow: Point {
+                            x: Overflow::Scroll,
+                            y: Overflow::Scroll,
+                        },
                         ..Default::default()
                     },
                     &[child],
@@ -513,7 +750,11 @@ fn reversed_flex_origins_clip_unreachable_absolute_overflow() {
             let overflow = layout.scrollable_overflow_rect;
             assert!(overflow.right() <= CONTAINER && overflow.bottom() <= CONTAINER);
             assert_eq!(
-                if row { layout.scroll_width() } else { layout.scroll_height() },
+                if row {
+                    layout.scroll_width()
+                } else {
+                    layout.scroll_height()
+                },
                 (-offset).max(0.0),
                 "{flex_direction:?} {offset}"
             );
@@ -524,15 +765,21 @@ fn reversed_flex_origins_clip_unreachable_absolute_overflow() {
 #[test]
 fn reversed_flex_scroll_ranges_include_padding_and_exclude_borders() {
     for direction in [Direction::Ltr, Direction::Rtl] {
-        for flex_direction in
-            [FlexDirection::Row, FlexDirection::RowReverse, FlexDirection::Column, FlexDirection::ColumnReverse]
-        {
+        for flex_direction in [
+            FlexDirection::Row,
+            FlexDirection::RowReverse,
+            FlexDirection::Column,
+            FlexDirection::ColumnReverse,
+        ] {
             for wrap in [FlexWrap::NoWrap, FlexWrap::WrapReverse] {
                 let mut tree = new_test_tree();
                 let child = tree
                     .new_leaf(Style {
                         flex_shrink: 0.0,
-                        size: Size { width: length(300.0), height: length(300.0) },
+                        size: Size {
+                            width: length(300.0),
+                            height: length(300.0),
+                        },
                         ..Default::default()
                     })
                     .unwrap();
@@ -543,7 +790,10 @@ fn reversed_flex_scroll_ranges_include_padding_and_exclude_borders() {
                             direction,
                             flex_direction,
                             flex_wrap: wrap,
-                            size: Size { width: length(CONTAINER), height: length(CONTAINER) },
+                            size: Size {
+                                width: length(CONTAINER),
+                                height: length(CONTAINER),
+                            },
                             border: Rect {
                                 left: length(20.0),
                                 right: length(20.0),
@@ -556,7 +806,10 @@ fn reversed_flex_scroll_ranges_include_padding_and_exclude_borders() {
                                 top: length(30.0),
                                 bottom: length(40.0),
                             },
-                            overflow: Point { x: Overflow::Scroll, y: Overflow::Scroll },
+                            overflow: Point {
+                                x: Overflow::Scroll,
+                                y: Overflow::Scroll,
+                            },
                             ..Default::default()
                         },
                         &[child],

@@ -5,8 +5,16 @@ use takia_test_helpers::new_test_tree;
 fn block(margin_top: f32, margin_bottom: f32, height: Dimension) -> Style {
     Style {
         display: Display::Block,
-        size: Size { width: auto(), height },
-        margin: Rect { left: zero(), right: zero(), top: length(margin_top), bottom: length(margin_bottom) },
+        size: Size {
+            width: auto(),
+            height,
+        },
+        margin: Rect {
+            left: zero(),
+            right: zero(),
+            top: length(margin_top),
+            bottom: length(margin_bottom),
+        },
         ..Default::default()
     }
 }
@@ -16,13 +24,18 @@ fn block(margin_top: f32, margin_bottom: f32, height: Dimension) -> Style {
 fn layout_margin_excludes_collapsed_margins() {
     let mut takia = new_test_tree();
     let inner = takia.new_leaf(block(13.0, 20.0, length(10.0))).unwrap();
-    let outer = takia.new_with_children(block(8.0, 5.0, auto()), &[inner]).unwrap();
+    let outer = takia
+        .new_with_children(block(8.0, 5.0, auto()), &[inner])
+        .unwrap();
     let sibling = takia.new_leaf(block(30.0, 0.0, length(10.0))).unwrap();
     let root = takia
         .new_with_children(
             Style {
                 display: Display::FlowRoot,
-                size: Size { width: length(100.0), height: auto() },
+                size: Size {
+                    width: length(100.0),
+                    height: auto(),
+                },
                 ..Default::default()
             },
             &[outer, sibling],

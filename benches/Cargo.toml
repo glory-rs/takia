@@ -12,7 +12,7 @@ keywords = ["cross-platform", "layout", "benchmarks"]
 categories = ["gui", "benchmarks"]
 license = "MIT"
 
-rust-version = "1.95"
+rust-version = "1.99"
 
 [dependencies]
 criterion = "0.8.2"

@@ -1,20 +1,18 @@
 //! This file includes benchmarks for very large, pseudo-randomly generated trees
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use rand::{Rng, RngExt};
 use takia::prelude::*;
-use takia::style::Dimension;
-use takia::style::Style as TakiaStyle;
-
-use takia_benchmarks::{
-    bench_layout, benchmark_group, BuildTree, BuildTreeExt, FixedStyleGenerator, GenStyle, TakiaTreeBuilder,
-};
-
+use takia::style::{Dimension, Style as TakiaStyle};
 #[cfg(feature = "cephal")]
 use takia_benchmarks::cephal_helpers::CephalTreeBuilder;
 #[cfg(feature = "takia03")]
 use takia_benchmarks::takia_03_helpers::Takia03TreeBuilder;
 #[cfg(feature = "yoga")]
 use takia_benchmarks::yoga_helpers::YogaTreeBuilder;
+use takia_benchmarks::{
+    BuildTree, BuildTreeExt, FixedStyleGenerator, GenStyle, TakiaTreeBuilder, bench_layout,
+    benchmark_group,
+};
 
 fn random_dimension(rng: &mut impl Rng) -> Dimension {
     match rng.random_range(0.0..=1.0) {
@@ -28,10 +26,22 @@ fn random_dimension(rng: &mut impl Rng) -> Dimension {
 pub struct RandomStyleGenerator;
 impl GenStyle<TakiaStyle> for RandomStyleGenerator {
     fn create_leaf_style(&mut self, rng: &mut impl Rng) -> TakiaStyle {
-        TakiaStyle { size: Size { width: random_dimension(rng), height: random_dimension(rng) }, ..Default::default() }
+        TakiaStyle {
+            size: Size {
+                width: random_dimension(rng),
+                height: random_dimension(rng),
+            },
+            ..Default::default()
+        }
     }
     fn create_container_style(&mut self, rng: &mut impl Rng) -> TakiaStyle {
-        TakiaStyle { size: Size { width: random_dimension(rng), height: random_dimension(rng) }, ..Default::default() }
+        TakiaStyle {
+            size: Size {
+                width: random_dimension(rng),
+                height: random_dimension(rng),
+            },
+            ..Default::default()
+        }
     }
 }
 
@@ -43,8 +53,8 @@ fn random_inset(rng: &mut impl Rng) -> LengthPercentageAuto {
     }
 }
 
-/// Generates absolutely positioned leaf nodes (with random insets) inside relatively positioned containers,
-/// so that the out-of-flow positioning pass does the bulk of the work.
+/// Generates absolutely positioned leaf nodes (with random insets) inside relatively positioned
+/// containers, so that the out-of-flow positioning pass does the bulk of the work.
 #[derive(Clone)]
 pub struct RandomAbsoluteStyleGenerator;
 impl GenStyle<TakiaStyle> for RandomAbsoluteStyleGenerator {
@@ -57,22 +67,40 @@ impl GenStyle<TakiaStyle> for RandomAbsoluteStyleGenerator {
                 top: random_inset(rng),
                 bottom: random_inset(rng),
             },
-            size: Size { width: random_dimension(rng), height: random_dimension(rng) },
+            size: Size {
+                width: random_dimension(rng),
+                height: random_dimension(rng),
+            },
             ..Default::default()
         }
     }
     fn create_container_style(&mut self, rng: &mut impl Rng) -> TakiaStyle {
         TakiaStyle {
             position: Position::Relative,
-            size: Size { width: random_dimension(rng), height: random_dimension(rng) },
+            size: Size {
+                width: random_dimension(rng),
+                height: random_dimension(rng),
+            },
             ..Default::default()
         }
     }
 }
 
 macro_rules! run_benchmark {
-    ($TreeBuilder: ty, $tree_builder_name: literal, $benchmark_name: expr, $group: ident, $builder: ident, $params: expr, $generate_style: expr, $generate_tree: expr) => {
-        let benchmark_id = BenchmarkId::new(format!("{} {}", $tree_builder_name, $benchmark_name), $params);
+    (
+        $TreeBuilder:ty,
+        $tree_builder_name:literal,
+        $benchmark_name:expr,
+        $group:ident,
+        $builder:ident,
+        $params:expr,
+        $generate_style:expr,
+        $generate_tree:expr
+    ) => {
+        let benchmark_id = BenchmarkId::new(
+            format!("{} {}", $tree_builder_name, $benchmark_name),
+            $params,
+        );
         let mut tree = None;
         $group.bench_with_input(benchmark_id, $params, |b, _params| {
             bench_layout(
@@ -113,7 +141,11 @@ fn huge_nested_benchmarks(c: &mut Criterion) {
     ];
 
     let mut group = benchmark_group(c, "yoga 'huge nested'");
-    let style = Style { size: length(10.0), flex_grow: 1.0, ..Default::default() };
+    let style = Style {
+        size: length(10.0),
+        flex_grow: 1.0,
+        ..Default::default()
+    };
     for node_count in node_counts.iter() {
         benchmark_each_library!(
             "",
@@ -201,7 +233,11 @@ fn deep_auto_benchmarks(c: &mut Criterion) {
         #[cfg(feature = "large")]
         (100_000, "(17-level hierarchy)"),
     ];
-    let style = Style { flex_grow: 1.0, margin: length(10.0), ..Default::default() };
+    let style = Style {
+        flex_grow: 1.0,
+        margin: length(10.0),
+        ..Default::default()
+    };
 
     let mut group = benchmark_group(c, "Deep tree (auto size)");
     for (node_count, label) in benches.iter() {
@@ -230,9 +266,15 @@ fn super_deep_benchmarks(c: &mut Criterion) {
     struct SuperDeepStyleGen;
     impl GenStyle<TakiaStyle> for SuperDeepStyleGen {
         fn create_leaf_style(&mut self, _rng: &mut impl Rng) -> TakiaStyle {
-            // let flex_direction = if rng.gen::<f32>() < 0.5 { FlexDirection::Column } else { FlexDirection::Row };
+            // let flex_direction = if rng.gen::<f32>() < 0.5 { FlexDirection::Column } else {
+            // FlexDirection::Row };
             let flex_direction = FlexDirection::Row;
-            Style { flex_direction, flex_grow: 1.0, margin: length(10.0), ..Default::default() }
+            Style {
+                flex_direction,
+                flex_grow: 1.0,
+                margin: length(10.0),
+                ..Default::default()
+            }
         }
         fn create_container_style(&mut self, rng: &mut impl Rng) -> TakiaStyle {
             self.create_leaf_style(rng)
@@ -242,7 +284,8 @@ fn super_deep_benchmarks(c: &mut Criterion) {
     let mut group = benchmark_group(c, "super deep");
 
     for depth in benches.iter() {
-        // Yoga is particularly slow at these benchmarks, so we gate them behind a separate feature flag
+        // Yoga is particularly slow at these benchmarks, so we gate them behind a separate feature
+        // flag
         #[cfg(all(feature = "yoga", feature = "yoga-super-deep"))]
         run_benchmark!(
             YogaTreeBuilder<_,_>,

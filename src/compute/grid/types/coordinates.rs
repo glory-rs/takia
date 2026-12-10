@@ -1,8 +1,10 @@
-//! Takia uses two coordinate systems to refer to grid lines (the gaps/gutters between rows/columns):
+//! Takia uses two coordinate systems to refer to grid lines (the gaps/gutters between
+//! rows/columns):
+use core::cmp::{Ordering, max};
+use core::ops::{Add, AddAssign, Sub};
+
 use super::super::types::TrackCounts;
 use crate::geometry::Line;
-use core::cmp::{max, Ordering};
-use core::ops::{Add, AddAssign, Sub};
 
 /// The maximum number of tracks in each direction from the start of the explicit grid (line 0 in
 /// OriginZero coordinates), and the maximum span of a single grid item. This limits the grid to
@@ -21,10 +23,10 @@ pub(crate) const MAX_OZ_LINE: i16 = MAX_GRID_TRACKS as i16;
 /// Represents a grid line position in "CSS Grid Line" coordinates
 ///
 /// "CSS Grid Line" coordinates are those used in grid-row/grid-column in the CSS grid spec:
-///   - The line at left hand (or top) edge of the explicit grid is line 1
-///     (and counts up from there)
-///   - The line at the right hand (or bottom) edge of the explicit grid is -1
-///     (and counts down from there)
+///   - The line at left hand (or top) edge of the explicit grid is line 1 (and counts up from
+///     there)
+///   - The line at the right hand (or bottom) edge of the explicit grid is -1 (and counts down from
+///     there)
 ///   - 0 is not a valid index
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -101,7 +103,8 @@ impl Sub<u16> for OriginZeroLine {
 }
 
 impl OriginZeroLine {
-    /// Create an `OriginZeroLine`, clamping the line into the limited grid `[-MAX_GRID_TRACKS, MAX_GRID_TRACKS]`
+    /// Create an `OriginZeroLine`, clamping the line into the limited grid `[-MAX_GRID_TRACKS,
+    /// MAX_GRID_TRACKS]`
     pub(crate) fn clamped(line: i32) -> Self {
         OriginZeroLine(line.clamp(MIN_OZ_LINE as i32, MAX_OZ_LINE as i32) as i16)
     }
@@ -118,24 +121,31 @@ impl OriginZeroLine {
         }
     }
 
-    /// Converts a grid line in OriginZero coordinates into the index of that same grid line in the GridTrackVec.
+    /// Converts a grid line in OriginZero coordinates into the index of that same grid line in the
+    /// GridTrackVec.
     pub(crate) fn into_track_vec_index(self, track_counts: TrackCounts) -> usize {
-        self.try_into_track_vec_index(track_counts).unwrap_or_else(|| {
-            if self.0 > 0 {
-                panic!("OriginZero grid line cannot be more than the number of positive grid lines");
-            } else {
-                panic!("OriginZero grid line cannot be less than the number of negative grid lines");
-            }
-        })
+        self.try_into_track_vec_index(track_counts)
+            .unwrap_or_else(|| {
+                if self.0 > 0 {
+                    panic!(
+                        "OriginZero grid line cannot be more than the number of positive grid lines"
+                    );
+                } else {
+                    panic!(
+                        "OriginZero grid line cannot be less than the number of negative grid lines"
+                    );
+                }
+            })
     }
 
-    /// Converts a grid line in OriginZero coordinates into the index of that same grid line in the GridTrackVec.
+    /// Converts a grid line in OriginZero coordinates into the index of that same grid line in the
+    /// GridTrackVec.
     ///
     /// This fallible version is used for the placement of absolutely positioned grid items:
     ///
-    ///    If a grid-placement property refers to a non-existent line either by explicitly specifying such a line or by
-    ///    spanning outside of the existing implicit grid, it is instead treated as specifying auto (instead of creating
-    ///    new implicit grid lines).
+    ///    If a grid-placement property refers to a non-existent line either by explicitly
+    /// specifying such a line or by    spanning outside of the existing implicit grid, it is
+    /// instead treated as specifying auto (instead of creating    new implicit grid lines).
     ///
     /// The infallible version above if used when placing regular in-flow grid items.
     pub(crate) fn try_into_track_vec_index(self, track_counts: TrackCounts) -> Option<usize> {
@@ -151,13 +161,10 @@ impl OriginZeroLine {
         Some(2 * ((self.0 + track_counts.negative_implicit as i16) as usize))
     }
 
-    /// The minimum number of negative implicit track there must be if a grid item starts at this line.
+    /// The minimum number of negative implicit track there must be if a grid item starts at this
+    /// line.
     pub(crate) fn implied_negative_implicit_tracks(self) -> u16 {
-        if self.0 < 0 {
-            self.0.unsigned_abs()
-        } else {
-            0
-        }
+        if self.0 < 0 { self.0.unsigned_abs() } else { 0 }
     }
 
     /// The minimum number of positive implicit track there must be if a grid item end at this line.

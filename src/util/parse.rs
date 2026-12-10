@@ -1,8 +1,9 @@
 //! Helpers for parsing style types from strings
 
+use std::borrow::Cow;
+
 use cssparser::BasicParseError;
 pub(crate) use cssparser::{Parser, Token};
-use std::borrow::Cow;
 
 /// Error type for parsing a type from `cssparser::Parser`
 pub(crate) type CssParseError<'i> = cssparser::ParseError<Cow<'i, str>>;
@@ -45,7 +46,9 @@ pub(crate) trait FromCss: Sized {
 /// entire input string is consumed.
 pub(crate) fn parse_css_str_entirely<T: FromCss>(input: &str) -> Result<T, ParseError> {
     let mut parser = Parser::new(input);
-    parser.parse_entirely(|parser| T::from_css(parser)).map_err(|err| ParseError(err.to_string()))
+    parser
+        .parse_entirely(|parser| T::from_css(parser))
+        .map_err(|err| ParseError(err.to_string()))
 }
 
 /// Automatically implement `FromStr` for a type that already implemented `FromCss`

@@ -3,13 +3,18 @@
 #[cfg(all(feature = "detailed_layout_info", feature = "grid"))]
 mod detailed_grid_info {
     use takia::prelude::*;
-    use takia::style::{GridTemplateArea, GridTemplateAreas, GridTemplateComponent, GridTemplateRepetition};
+    use takia::style::{
+        GridTemplateArea, GridTemplateAreas, GridTemplateComponent, GridTemplateRepetition,
+    };
     use takia::tree::DetailedLayoutInfo;
     use takia::{Direction, Point, RepetitionCount};
     use takia_test_helpers::new_test_tree;
 
     fn definite(width: f32, height: f32) -> Size<AvailableSpace> {
-        Size { width: AvailableSpace::Definite(width), height: AvailableSpace::Definite(height) }
+        Size {
+            width: AvailableSpace::Definite(width),
+            height: AvailableSpace::Definite(height),
+        }
     }
 
     fn get_detailed_grid_info(
@@ -30,7 +35,10 @@ mod detailed_grid_info {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(50.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(50.0),
+                    },
                     grid_template_columns: vec![length(40.0), length(60.0)],
                     grid_template_rows: vec![length(50.0)],
                     ..Default::default()
@@ -78,7 +86,10 @@ mod detailed_grid_info {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(50.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(50.0),
+                    },
                     grid_template_columns: vec![length(40.0), length(60.0)],
                     grid_template_column_names: vec![
                         vec!["full-start".into()],
@@ -109,27 +120,46 @@ mod detailed_grid_info {
         assert_eq!(column_lines.len(), 3);
         assert_eq!(column_lines[0], ["full-start".to_string()]);
         assert_eq!(column_lines[1], ["main-start".to_string()]);
-        assert_eq!(column_lines[2], ["main-end".to_string(), "full-end".to_string()]);
+        assert_eq!(
+            column_lines[2],
+            ["main-end".to_string(), "full-end".to_string()]
+        );
         assert_eq!(info.columns.names_for_line(1), ["main-start".to_string()]);
 
         // Implicit `<area>-start`/`<area>-end` names are not part of the resolved track list
         assert_eq!(info.rows.iter_line_names().count(), 0);
 
-        assert_eq!(info.grid_template_columns(1.0), "[full-start] 40px [main-start] 60px [main-end full-end]");
+        assert_eq!(
+            info.grid_template_columns(1.0),
+            "[full-start] 40px [main-start] 60px [main-end full-end]"
+        );
         assert_eq!(info.grid_template_rows(1.0), "50px");
 
         // ...but they still resolve for placement
         assert_eq!(
             info.resolve_absolute_grid_area(
-                Line { start: GridPlacement::from_line_index(1), end: GridPlacement::from_line_index(2) },
+                Line {
+                    start: GridPlacement::from_line_index(1),
+                    end: GridPlacement::from_line_index(2)
+                },
                 Line {
                     start: GridPlacement::NamedLine("hero-start".into(), 1),
                     end: GridPlacement::NamedLine("hero-end".into(), 1),
                 },
                 Direction::Ltr,
-                Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 },
+                Rect {
+                    left: 0.0,
+                    right: 100.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
             ),
-            Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 }
+            Rect {
+                left: 0.0,
+                right: 100.0,
+                top: 0.0,
+                bottom: 50.0
+            }
         );
     }
 
@@ -141,13 +171,21 @@ mod detailed_grid_info {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(50.0) },
-                    grid_template_columns: vec![GridTemplateComponent::Repeat(GridTemplateRepetition {
-                        count: RepetitionCount::Count(2),
-                        tracks: vec![length(50.0)],
-                        line_names: vec![vec!["col-start".into()], vec!["col-end".into()]],
-                    })],
-                    grid_template_column_names: vec![vec!["outer-start".into()], vec!["outer-end".into()]],
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(50.0),
+                    },
+                    grid_template_columns: vec![GridTemplateComponent::Repeat(
+                        GridTemplateRepetition {
+                            count: RepetitionCount::Count(2),
+                            tracks: vec![length(50.0)],
+                            line_names: vec![vec!["col-start".into()], vec!["col-end".into()]],
+                        },
+                    )],
+                    grid_template_column_names: vec![
+                        vec!["outer-start".into()],
+                        vec!["outer-end".into()],
+                    ],
                     grid_template_rows: vec![length(50.0)],
                     ..Default::default()
                 },
@@ -161,9 +199,18 @@ mod detailed_grid_info {
         assert_eq!(column_lines.len(), 3);
         // First repetition's end line collapses with the second repetition's start line,
         // and the last repetition's end line collapses with the following template name set
-        assert_eq!(column_lines[0], ["outer-start".to_string(), "col-start".to_string()]);
-        assert_eq!(column_lines[1], ["col-end".to_string(), "col-start".to_string()]);
-        assert_eq!(column_lines[2], ["col-end".to_string(), "outer-end".to_string()]);
+        assert_eq!(
+            column_lines[0],
+            ["outer-start".to_string(), "col-start".to_string()]
+        );
+        assert_eq!(
+            column_lines[1],
+            ["col-end".to_string(), "col-start".to_string()]
+        );
+        assert_eq!(
+            column_lines[2],
+            ["col-end".to_string(), "outer-end".to_string()]
+        );
 
         assert_eq!(
             info.grid_template_columns(1.0),
@@ -176,7 +223,10 @@ mod detailed_grid_info {
         let mut tree = new_test_tree();
         let child = tree
             .new_leaf(Style {
-                grid_column: Line { start: GridPlacement::from_line_index(-3), end: GridPlacement::Auto },
+                grid_column: Line {
+                    start: GridPlacement::from_line_index(-3),
+                    end: GridPlacement::Auto,
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -184,7 +234,10 @@ mod detailed_grid_info {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(50.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(50.0),
+                    },
                     grid_template_columns: vec![length(50.0)],
                     grid_template_column_names: vec![vec!["a".into()], vec!["b".into()]],
                     grid_template_rows: vec![length(50.0)],
@@ -203,7 +256,10 @@ mod detailed_grid_info {
         assert!(column_lines[0].is_empty());
         assert_eq!(column_lines[1], ["a".to_string()]);
         assert_eq!(column_lines[2], ["b".to_string()]);
-        let expected = format!("{}px [a] 50px [b]", info.columns.positions[0].end - info.columns.positions[0].start);
+        let expected = format!(
+            "{}px [a] 50px [b]",
+            info.columns.positions[0].end - info.columns.positions[0].start
+        );
         assert_eq!(info.grid_template_columns(1.0), expected);
     }
 
@@ -214,7 +270,10 @@ mod detailed_grid_info {
         let child_b = tree
             .new_leaf(Style {
                 grid_row: line(2),
-                grid_column: Line { start: line(1), end: line(3) },
+                grid_column: Line {
+                    start: line(1),
+                    end: line(3),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -225,7 +284,12 @@ mod detailed_grid_info {
                     grid_template_columns: vec![length(40.0), length(60.0)],
                     grid_template_rows: vec![length(50.0), length(30.0)],
                     gap: length(10.0),
-                    padding: Rect { left: length(5.0), right: length(5.0), top: length(5.0), bottom: length(5.0) },
+                    padding: Rect {
+                        left: length(5.0),
+                        right: length(5.0),
+                        top: length(5.0),
+                        bottom: length(5.0),
+                    },
                     ..Default::default()
                 },
                 &[child_a, child_b],
@@ -236,59 +300,145 @@ mod detailed_grid_info {
         let info = get_detailed_grid_info(&tree, container);
 
         // child_a is auto-placed into row 1 / column 1
-        assert_eq!(info.item_grid_area(0), Some((Point { x: 5.0, y: 5.0 }, Size { width: 40.0, height: 50.0 })));
+        assert_eq!(
+            info.item_grid_area(0),
+            Some((
+                Point { x: 5.0, y: 5.0 },
+                Size {
+                    width: 40.0,
+                    height: 50.0
+                }
+            ))
+        );
         // child_b spans both columns in row 2
-        assert_eq!(info.item_grid_area(1), Some((Point { x: 5.0, y: 65.0 }, Size { width: 110.0, height: 30.0 })));
+        assert_eq!(
+            info.item_grid_area(1),
+            Some((
+                Point { x: 5.0, y: 65.0 },
+                Size {
+                    width: 110.0,
+                    height: 30.0
+                }
+            ))
+        );
         // out of bounds index
         assert_eq!(info.item_grid_area(2), None);
 
         assert_eq!(
             info.resolve_absolute_grid_area(
-                Line { start: line(1), end: line(3) },
-                Line { start: line(1), end: line(3) },
+                Line {
+                    start: line(1),
+                    end: line(3)
+                },
+                Line {
+                    start: line(1),
+                    end: line(3)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 },
+                Rect {
+                    left: 0.0,
+                    right: 120.0,
+                    top: 0.0,
+                    bottom: 100.0
+                },
             ),
-            Rect { left: 5.0, right: 115.0, top: 5.0, bottom: 95.0 }
+            Rect {
+                left: 5.0,
+                right: 115.0,
+                top: 5.0,
+                bottom: 95.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::Auto, end: line(2) },
+                Line {
+                    start: GridPlacement::Auto,
+                    end: line(2)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 },
+                Rect {
+                    left: 0.0,
+                    right: 120.0,
+                    top: 0.0,
+                    bottom: 100.0
+                },
             ),
-            Rect { left: 0.0, right: 45.0, top: 0.0, bottom: 100.0 }
+            Rect {
+                left: 0.0,
+                right: 45.0,
+                top: 0.0,
+                bottom: 100.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: line(-1), end: GridPlacement::Auto },
+                Line {
+                    start: line(-1),
+                    end: GridPlacement::Auto
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 },
+                Rect {
+                    left: 0.0,
+                    right: 120.0,
+                    top: 0.0,
+                    bottom: 100.0
+                },
             ),
-            Rect { left: 115.0, right: 120.0, top: 0.0, bottom: 100.0 }
+            Rect {
+                left: 115.0,
+                right: 120.0,
+                top: 0.0,
+                bottom: 100.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::NamedLine("missing".into(), 1), end: line(2) },
+                Line {
+                    start: GridPlacement::NamedLine("missing".into(), 1),
+                    end: line(2)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 },
+                Rect {
+                    left: 0.0,
+                    right: 120.0,
+                    top: 0.0,
+                    bottom: 100.0
+                },
             ),
             // An unknown named line resolves to the first implicit line past the explicit grid,
             // which (being outside the grid) falls back to the padding edge. The resulting
             // start/end pair is swapped, so this is equivalent to `2 / <padding-end>`.
-            Rect { left: 55.0, right: 120.0, top: 0.0, bottom: 100.0 }
+            Rect {
+                left: 55.0,
+                right: 120.0,
+                top: 0.0,
+                bottom: 100.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::Span(2), end: GridPlacement::Span(3) },
+                Line {
+                    start: GridPlacement::Span(2),
+                    end: GridPlacement::Span(3)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 },
+                Rect {
+                    left: 0.0,
+                    right: 120.0,
+                    top: 0.0,
+                    bottom: 100.0
+                },
             ),
-            Rect { left: 0.0, right: 120.0, top: 0.0, bottom: 100.0 }
+            Rect {
+                left: 0.0,
+                right: 120.0,
+                top: 0.0,
+                bottom: 100.0
+            }
         );
     }
 
@@ -300,7 +450,10 @@ mod detailed_grid_info {
             .new_with_children(
                 Style {
                     display: Display::Grid,
-                    size: Size { width: Dimension::from_length(90.0), height: Dimension::from_length(50.0) },
+                    size: Size {
+                        width: Dimension::from_length(90.0),
+                        height: Dimension::from_length(50.0),
+                    },
                     grid_template_columns: vec![length(30.0), length(30.0), length(30.0)],
                     grid_template_column_names: vec![
                         vec!["a".into()],
@@ -320,20 +473,46 @@ mod detailed_grid_info {
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::NamedLine("a".into(), 1), end: GridPlacement::NamedSpan("b".into(), 2) },
+                Line {
+                    start: GridPlacement::NamedLine("a".into(), 1),
+                    end: GridPlacement::NamedSpan("b".into(), 2)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 90.0, top: 0.0, bottom: 50.0 },
+                Rect {
+                    left: 0.0,
+                    right: 90.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
             ),
-            Rect { left: 0.0, right: 60.0, top: 0.0, bottom: 50.0 }
+            Rect {
+                left: 0.0,
+                right: 60.0,
+                top: 0.0,
+                bottom: 50.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::NamedLine("b".into(), 2), end: GridPlacement::NamedLine("c".into(), 1) },
+                Line {
+                    start: GridPlacement::NamedLine("b".into(), 2),
+                    end: GridPlacement::NamedLine("c".into(), 1)
+                },
                 takia::style::Direction::Ltr,
-                Rect { left: 0.0, right: 90.0, top: 0.0, bottom: 50.0 },
+                Rect {
+                    left: 0.0,
+                    right: 90.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
             ),
-            Rect { left: 60.0, right: 90.0, top: 0.0, bottom: 50.0 }
+            Rect {
+                left: 60.0,
+                right: 90.0,
+                top: 0.0,
+                bottom: 50.0
+            }
         );
     }
 
@@ -346,9 +525,16 @@ mod detailed_grid_info {
                 Style {
                     display: Display::Grid,
                     direction: takia::style::Direction::Rtl,
-                    size: Size { width: Dimension::from_length(100.0), height: Dimension::from_length(50.0) },
+                    size: Size {
+                        width: Dimension::from_length(100.0),
+                        height: Dimension::from_length(50.0),
+                    },
                     grid_template_columns: vec![length(40.0), length(60.0)],
-                    grid_template_column_names: vec![vec!["a".into()], vec!["b".into()], vec!["c".into()]],
+                    grid_template_column_names: vec![
+                        vec!["a".into()],
+                        vec!["b".into()],
+                        vec!["c".into()],
+                    ],
                     grid_template_rows: vec![length(50.0)],
                     ..Default::default()
                 },
@@ -366,36 +552,96 @@ mod detailed_grid_info {
         assert_eq!(info.grid_template_columns(1.0), "[a] 40px [b] 60px [c]");
 
         // Positions hold physical coordinates: logical track 1 is physically rightmost in RTL
-        assert_eq!(info.columns.positions[0], Line { start: 60.0, end: 100.0 });
-        assert_eq!(info.columns.positions[1], Line { start: 0.0, end: 60.0 });
+        assert_eq!(
+            info.columns.positions[0],
+            Line {
+                start: 60.0,
+                end: 100.0
+            }
+        );
+        assert_eq!(
+            info.columns.positions[1],
+            Line {
+                start: 0.0,
+                end: 60.0
+            }
+        );
         // item_grid_area resolves the physical rectangle of the (auto-placed) item's grid area
-        assert_eq!(info.item_grid_area(0), Some((Point { x: 60.0, y: 0.0 }, Size { width: 40.0, height: 50.0 })));
         assert_eq!(
-            info.resolve_absolute_grid_area(
-                Line::AUTO,
-                Line { start: line(1), end: line(2) },
-                takia::style::Direction::Rtl,
-                Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 },
-            ),
-            Rect { left: 60.0, right: 100.0, top: 0.0, bottom: 50.0 }
+            info.item_grid_area(0),
+            Some((
+                Point { x: 60.0, y: 0.0 },
+                Size {
+                    width: 40.0,
+                    height: 50.0
+                }
+            ))
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: GridPlacement::NamedLine("a".into(), 1), end: GridPlacement::NamedLine("b".into(), 1) },
+                Line {
+                    start: line(1),
+                    end: line(2)
+                },
                 takia::style::Direction::Rtl,
-                Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 },
+                Rect {
+                    left: 0.0,
+                    right: 100.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
             ),
-            Rect { left: 60.0, right: 100.0, top: 0.0, bottom: 50.0 }
+            Rect {
+                left: 60.0,
+                right: 100.0,
+                top: 0.0,
+                bottom: 50.0
+            }
         );
         assert_eq!(
             info.resolve_absolute_grid_area(
                 Line::AUTO,
-                Line { start: line(1), end: GridPlacement::Auto },
+                Line {
+                    start: GridPlacement::NamedLine("a".into(), 1),
+                    end: GridPlacement::NamedLine("b".into(), 1)
+                },
                 takia::style::Direction::Rtl,
-                Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 },
+                Rect {
+                    left: 0.0,
+                    right: 100.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
             ),
-            Rect { left: 0.0, right: 100.0, top: 0.0, bottom: 50.0 }
+            Rect {
+                left: 60.0,
+                right: 100.0,
+                top: 0.0,
+                bottom: 50.0
+            }
+        );
+        assert_eq!(
+            info.resolve_absolute_grid_area(
+                Line::AUTO,
+                Line {
+                    start: line(1),
+                    end: GridPlacement::Auto
+                },
+                takia::style::Direction::Rtl,
+                Rect {
+                    left: 0.0,
+                    right: 100.0,
+                    top: 0.0,
+                    bottom: 50.0
+                },
+            ),
+            Rect {
+                left: 0.0,
+                right: 100.0,
+                top: 0.0,
+                bottom: 50.0
+            }
         );
     }
 }

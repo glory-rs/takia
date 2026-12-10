@@ -8,7 +8,7 @@
 mod absolute_replaced {
     use takia::prelude::*;
     use takia::{Point, TakiaTree};
-    use takia_test_helpers::{new_test_tree, test_measure_function, TestNodeContext};
+    use takia_test_helpers::{TestNodeContext, new_test_tree, test_measure_function};
 
     // A 100x50 image (height = width * 0.5)
     const IMAGE: TestNodeContext = TestNodeContext::aspect_ratio(100.0, 0.5);
@@ -17,20 +17,30 @@ mod absolute_replaced {
         Style {
             display: Display::Block,
             position: Position::Relative,
-            size: Size { width: length(400.0), height: length(300.0) },
+            size: Size {
+                width: length(400.0),
+                height: length(300.0),
+            },
             ..Default::default()
         }
     }
 
     fn all_insets(value: f32) -> Rect<LengthPercentageAuto> {
-        Rect { left: length(value), right: length(value), top: length(value), bottom: length(value) }
+        Rect {
+            left: length(value),
+            right: length(value),
+            top: length(value),
+            bottom: length(value),
+        }
     }
 
     fn layout_child(child_style: Style) -> Layout {
         let mut takia: TakiaTree<TestNodeContext> = new_test_tree();
         let child = takia.new_leaf_with_context(child_style, IMAGE).unwrap();
         let root = takia.new_with_children(container(), &[child]).unwrap();
-        takia.compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function).unwrap();
+        takia
+            .compute_layout_with_measure(root, Size::MAX_CONTENT, test_measure_function)
+            .unwrap();
         *takia.layout(child).unwrap()
     }
 
@@ -42,7 +52,13 @@ mod absolute_replaced {
             inset: all_insets(10.0),
             ..Default::default()
         });
-        assert_eq!(layout.size, Size { width: 100.0, height: 50.0 });
+        assert_eq!(
+            layout.size,
+            Size {
+                width: 100.0,
+                height: 50.0
+            }
+        );
         assert_eq!(layout.location, Point { x: 10.0, y: 10.0 });
     }
 
@@ -52,16 +68,34 @@ mod absolute_replaced {
             position: Position::Absolute,
             item_is_replaced: true,
             inset: all_insets(10.0),
-            size: Size { width: length(200.0), height: auto() },
+            size: Size {
+                width: length(200.0),
+                height: auto(),
+            },
             ..Default::default()
         });
-        assert_eq!(layout.size, Size { width: 200.0, height: 100.0 });
+        assert_eq!(
+            layout.size,
+            Size {
+                width: 200.0,
+                height: 100.0
+            }
+        );
     }
 
     #[test]
     fn non_replaced_auto_size_is_stretched_between_insets() {
-        let layout =
-            layout_child(Style { position: Position::Absolute, inset: all_insets(10.0), ..Default::default() });
-        assert_eq!(layout.size, Size { width: 380.0, height: 280.0 });
+        let layout = layout_child(Style {
+            position: Position::Absolute,
+            inset: all_insets(10.0),
+            ..Default::default()
+        });
+        assert_eq!(
+            layout.size,
+            Size {
+                width: 380.0,
+                height: 280.0
+            }
+        );
     }
 }

@@ -3,11 +3,17 @@
 //! their `Layout.location` is relative to that containing block.
 #[cfg(test)]
 mod oof_hoisting {
-    use takia::prelude::*;
     use takia::Point;
+    use takia::prelude::*;
 
     fn leaf_style(width: f32, height: f32) -> Style {
-        Style { size: Size { width: length(width), height: length(height) }, ..Default::default() }
+        Style {
+            size: Size {
+                width: length(width),
+                height: length(height),
+            },
+            ..Default::default()
+        }
     }
 
     /// An absolute box whose parent is static is positioned relative to the nearest
@@ -19,8 +25,16 @@ mod oof_hoisting {
             let abs = tree
                 .new_leaf(Style {
                     position: Position::Absolute,
-                    inset: Rect { left: length(10.0), top: length(20.0), right: auto(), bottom: auto() },
-                    size: Size { width: length(30.0), height: length(30.0) },
+                    inset: Rect {
+                        left: length(10.0),
+                        top: length(20.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(30.0),
+                        height: length(30.0),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
@@ -29,8 +43,16 @@ mod oof_hoisting {
                 .new_with_children(
                     Style {
                         display,
-                        margin: Rect { left: length(40.0), top: length(40.0), right: auto(), bottom: auto() },
-                        size: Size { width: length(50.0), height: length(50.0) },
+                        margin: Rect {
+                            left: length(40.0),
+                            top: length(40.0),
+                            right: auto(),
+                            bottom: auto(),
+                        },
+                        size: Size {
+                            width: length(50.0),
+                            height: length(50.0),
+                        },
                         ..Default::default()
                     },
                     &[abs],
@@ -41,7 +63,10 @@ mod oof_hoisting {
                     Style {
                         display,
                         position: Position::Relative,
-                        size: Size { width: length(200.0), height: length(200.0) },
+                        size: Size {
+                            width: length(200.0),
+                            height: length(200.0),
+                        },
                         ..Default::default()
                     },
                     &[static_parent],
@@ -53,7 +78,14 @@ mod oof_hoisting {
             // Location is relative to the containing block, not the static parent
             let layout = tree.layout(abs).unwrap();
             assert_eq!(layout.location, Point { x: 10.0, y: 20.0 }, "{display:?}");
-            assert_eq!(layout.size, Size { width: 30.0, height: 30.0 }, "{display:?}");
+            assert_eq!(
+                layout.size,
+                Size {
+                    width: 30.0,
+                    height: 30.0
+                },
+                "{display:?}"
+            );
         }
     }
 
@@ -65,22 +97,38 @@ mod oof_hoisting {
             let mut tree: TakiaTree<()> = TakiaTree::new();
             let abs_style = Style {
                 position: Position::Absolute,
-                size: Size { width: length(10.0), height: length(10.0) },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             };
-            let inflow_style =
-                Style { display, size: Size { width: length(20.0), height: length(20.0) }, ..Default::default() };
+            let inflow_style = Style {
+                display,
+                size: Size {
+                    width: length(20.0),
+                    height: length(20.0),
+                },
+                ..Default::default()
+            };
 
             // Children of `cb`, in document order:
-            //   [direct_a, static_b(> nested_b), static_c(> nested_c), direct_d, static_e(> nested_e)]
+            //   [direct_a, static_b(> nested_b), static_c(> nested_c), direct_d, static_e(>
+            // nested_e)]
             let direct_a = tree.new_leaf(abs_style.clone()).unwrap();
             let nested_b = tree.new_leaf(abs_style.clone()).unwrap();
-            let static_b = tree.new_with_children(inflow_style.clone(), &[nested_b]).unwrap();
+            let static_b = tree
+                .new_with_children(inflow_style.clone(), &[nested_b])
+                .unwrap();
             let nested_c = tree.new_leaf(abs_style.clone()).unwrap();
-            let static_c = tree.new_with_children(inflow_style.clone(), &[nested_c]).unwrap();
+            let static_c = tree
+                .new_with_children(inflow_style.clone(), &[nested_c])
+                .unwrap();
             let direct_d = tree.new_leaf(abs_style.clone()).unwrap();
             let nested_e = tree.new_leaf(abs_style.clone()).unwrap();
-            let static_e = tree.new_with_children(inflow_style.clone(), &[nested_e]).unwrap();
+            let static_e = tree
+                .new_with_children(inflow_style.clone(), &[nested_e])
+                .unwrap();
             let cb = tree
                 .new_with_children(
                     Style {
@@ -88,7 +136,10 @@ mod oof_hoisting {
                         position: Position::Relative,
                         flex_wrap: FlexWrap::WrapReverse,
                         flex_direction: FlexDirection::RowReverse,
-                        size: Size { width: length(50.0), height: length(200.0) },
+                        size: Size {
+                            width: length(50.0),
+                            height: length(200.0),
+                        },
                         ..Default::default()
                     },
                     &[direct_a, static_b, static_c, direct_d, static_e],
@@ -115,7 +166,10 @@ mod oof_hoisting {
             let abs = tree
                 .new_leaf(Style {
                     position: Position::Absolute,
-                    size: Size { width: length(30.0), height: length(30.0) },
+                    size: Size {
+                        width: length(30.0),
+                        height: length(30.0),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
@@ -124,8 +178,16 @@ mod oof_hoisting {
                 .new_with_children(
                     Style {
                         display,
-                        margin: Rect { left: length(40.0), top: length(40.0), right: auto(), bottom: auto() },
-                        size: Size { width: length(100.0), height: length(100.0) },
+                        margin: Rect {
+                            left: length(40.0),
+                            top: length(40.0),
+                            right: auto(),
+                            bottom: auto(),
+                        },
+                        size: Size {
+                            width: length(100.0),
+                            height: length(100.0),
+                        },
                         ..Default::default()
                     },
                     &[sibling, abs],
@@ -136,7 +198,10 @@ mod oof_hoisting {
                     Style {
                         display,
                         position: Position::Relative,
-                        size: Size { width: length(200.0), height: length(200.0) },
+                        size: Size {
+                            width: length(200.0),
+                            height: length(200.0),
+                        },
                         ..Default::default()
                     },
                     &[static_parent],
@@ -166,8 +231,16 @@ mod oof_hoisting {
         let fixed = tree
             .new_leaf(Style {
                 position: Position::Fixed,
-                inset: Rect { left: length(5.0), top: length(5.0), right: auto(), bottom: auto() },
-                size: Size { width: length(10.0), height: length(10.0) },
+                inset: Rect {
+                    left: length(5.0),
+                    top: length(5.0),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -175,8 +248,16 @@ mod oof_hoisting {
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    margin: Rect { left: length(50.0), top: length(50.0), right: auto(), bottom: auto() },
-                    size: Size { width: length(50.0), height: length(50.0) },
+                    margin: Rect {
+                        left: length(50.0),
+                        top: length(50.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(50.0),
+                        height: length(50.0),
+                    },
                     ..Default::default()
                 },
                 &[fixed],
@@ -184,7 +265,13 @@ mod oof_hoisting {
             .unwrap();
         let root = tree
             .new_with_children(
-                Style { size: Size { width: length(200.0), height: length(200.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
+                    ..Default::default()
+                },
                 &[positioned_parent],
             )
             .unwrap();
@@ -192,7 +279,10 @@ mod oof_hoisting {
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
         // Location is relative to the root, ignoring the positioned (but not fixed-CB) parent
-        assert_eq!(tree.layout(fixed).unwrap().location, Point { x: 5.0, y: 5.0 });
+        assert_eq!(
+            tree.layout(fixed).unwrap().location,
+            Point { x: 5.0, y: 5.0 }
+        );
     }
 
     /// An absolute descendant of an absolute box resolves against the absolute box
@@ -203,8 +293,16 @@ mod oof_hoisting {
         let inner = tree
             .new_leaf(Style {
                 position: Position::Absolute,
-                inset: Rect { right: length(0.0), bottom: length(0.0), left: auto(), top: auto() },
-                size: Size { width: length(10.0), height: length(10.0) },
+                inset: Rect {
+                    right: length(0.0),
+                    bottom: length(0.0),
+                    left: auto(),
+                    top: auto(),
+                },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -212,8 +310,16 @@ mod oof_hoisting {
             .new_with_children(
                 Style {
                     position: Position::Absolute,
-                    inset: Rect { left: length(20.0), top: length(20.0), right: auto(), bottom: auto() },
-                    size: Size { width: length(50.0), height: length(50.0) },
+                    inset: Rect {
+                        left: length(20.0),
+                        top: length(20.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(50.0),
+                        height: length(50.0),
+                    },
                     ..Default::default()
                 },
                 &[inner],
@@ -221,16 +327,28 @@ mod oof_hoisting {
             .unwrap();
         let root = tree
             .new_with_children(
-                Style { size: Size { width: length(200.0), height: length(200.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
+                    ..Default::default()
+                },
                 &[outer],
             )
             .unwrap();
 
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
-        assert_eq!(tree.layout(outer).unwrap().location, Point { x: 20.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(outer).unwrap().location,
+            Point { x: 20.0, y: 20.0 }
+        );
         // Relative to `outer`, its containing block
-        assert_eq!(tree.layout(inner).unwrap().location, Point { x: 40.0, y: 40.0 });
+        assert_eq!(
+            tree.layout(inner).unwrap().location,
+            Point { x: 40.0, y: 40.0 }
+        );
     }
 
     /// A fixed descendant surfaced while laying out an absolute box (at the abspos box's
@@ -241,8 +359,16 @@ mod oof_hoisting {
         let fixed = tree
             .new_leaf(Style {
                 position: Position::Fixed,
-                inset: Rect { left: length(1.0), top: length(2.0), right: auto(), bottom: auto() },
-                size: Size { width: length(10.0), height: length(10.0) },
+                inset: Rect {
+                    left: length(1.0),
+                    top: length(2.0),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             })
             .unwrap();
@@ -250,8 +376,16 @@ mod oof_hoisting {
             .new_with_children(
                 Style {
                     position: Position::Absolute,
-                    inset: Rect { left: length(20.0), top: length(20.0), right: auto(), bottom: auto() },
-                    size: Size { width: length(50.0), height: length(50.0) },
+                    inset: Rect {
+                        left: length(20.0),
+                        top: length(20.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(50.0),
+                        height: length(50.0),
+                    },
                     ..Default::default()
                 },
                 &[fixed],
@@ -261,8 +395,16 @@ mod oof_hoisting {
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    margin: Rect { left: length(30.0), top: length(30.0), right: auto(), bottom: auto() },
-                    size: Size { width: length(100.0), height: length(100.0) },
+                    margin: Rect {
+                        left: length(30.0),
+                        top: length(30.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(100.0),
+                        height: length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[abs],
@@ -270,16 +412,28 @@ mod oof_hoisting {
             .unwrap();
         let root = tree
             .new_with_children(
-                Style { size: Size { width: length(200.0), height: length(200.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
+                    ..Default::default()
+                },
                 &[cb],
             )
             .unwrap();
 
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 20.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 20.0, y: 20.0 }
+        );
         // Root-relative, unaffected by `cb` or `abs` offsets
-        assert_eq!(tree.layout(fixed).unwrap().location, Point { x: 1.0, y: 2.0 });
+        assert_eq!(
+            tree.layout(fixed).unwrap().location,
+            Point { x: 1.0, y: 2.0 }
+        );
     }
 
     /// Hoisting still works when the intermediate (static) ancestors hit the layout cache:
@@ -291,20 +445,35 @@ mod oof_hoisting {
         let abs = tree
             .new_leaf(Style {
                 position: Position::Absolute,
-                inset: Rect { left: length(10.0), top: length(20.0), right: auto(), bottom: auto() },
-                size: Size { width: length(30.0), height: length(30.0) },
+                inset: Rect {
+                    left: length(10.0),
+                    top: length(20.0),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(30.0),
+                    height: length(30.0),
+                },
                 ..Default::default()
             })
             .unwrap();
-        let mut static_ancestor = tree.new_with_children(leaf_style(50.0, 50.0), &[abs]).unwrap();
+        let mut static_ancestor = tree
+            .new_with_children(leaf_style(50.0, 50.0), &[abs])
+            .unwrap();
         for _ in 0..3 {
-            static_ancestor = tree.new_with_children(leaf_style(50.0, 50.0), &[static_ancestor]).unwrap();
+            static_ancestor = tree
+                .new_with_children(leaf_style(50.0, 50.0), &[static_ancestor])
+                .unwrap();
         }
         let cb = tree
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    size: Size { width: length(200.0), height: length(200.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
                     ..Default::default()
                 },
                 &[static_ancestor],
@@ -312,23 +481,35 @@ mod oof_hoisting {
             .unwrap();
 
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
 
         // Recompute without dirtying anything: everything hits the cache
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
 
         // Relayout with the same constraints: intermediate nodes hit the cache
         tree.mark_dirty(cb).unwrap();
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
 
         // Changing the abspos box's styles relays it out through its containing block
         let mut new_style = tree.style(abs).unwrap().clone();
         new_style.inset.left = length(15.0);
         tree.set_style(abs, new_style).unwrap();
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 15.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 15.0, y: 20.0 }
+        );
     }
 
     /// When the root's layout is served from the cache, the root positioning pass must not
@@ -339,12 +520,19 @@ mod oof_hoisting {
         let fixed = tree
             .new_leaf(Style {
                 position: Position::Fixed,
-                size: Size { width: length(30.0), height: length(30.0) },
+                size: Size {
+                    width: length(30.0),
+                    height: length(30.0),
+                },
                 ..Default::default()
             })
             .unwrap();
-        let inner = tree.new_with_children(leaf_style(50.0, 50.0), &[fixed]).unwrap();
-        let root = tree.new_with_children(leaf_style(200.0, 200.0), &[inner]).unwrap();
+        let inner = tree
+            .new_with_children(leaf_style(50.0, 50.0), &[fixed])
+            .unwrap();
+        let root = tree
+            .new_with_children(leaf_style(200.0, 200.0), &[inner])
+            .unwrap();
 
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
         assert_eq!(tree.hoisted_children(root).unwrap(), &[fixed]);
@@ -366,18 +554,36 @@ mod oof_hoisting {
         let abs = tree
             .new_leaf(Style {
                 position: Position::Absolute,
-                inset: Rect { left: length(10.6), top: length(10.6), right: auto(), bottom: auto() },
-                size: Size { width: length(10.0), height: length(10.0) },
+                inset: Rect {
+                    left: length(10.6),
+                    top: length(10.6),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             })
             .unwrap();
-        let static_parent = tree.new_with_children(leaf_style(50.0, 50.0), &[abs]).unwrap();
+        let static_parent = tree
+            .new_with_children(leaf_style(50.0, 50.0), &[abs])
+            .unwrap();
         let cb = tree
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    margin: Rect { left: length(20.3), top: length(20.3), right: auto(), bottom: auto() },
-                    size: Size { width: length(100.0), height: length(100.0) },
+                    margin: Rect {
+                        left: length(20.3),
+                        top: length(20.3),
+                        right: auto(),
+                        bottom: auto(),
+                    },
+                    size: Size {
+                        width: length(100.0),
+                        height: length(100.0),
+                    },
                     ..Default::default()
                 },
                 &[static_parent],
@@ -385,7 +591,13 @@ mod oof_hoisting {
             .unwrap();
         let root = tree
             .new_with_children(
-                Style { size: Size { width: length(200.0), height: length(200.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
+                    ..Default::default()
+                },
                 &[cb],
             )
             .unwrap();
@@ -393,8 +605,14 @@ mod oof_hoisting {
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
 
         // cb rounds to x=20; abs at cumulative 20.3+10.6=30.9 rounds to 31, i.e. 11 relative to cb
-        assert_eq!(tree.layout(cb).unwrap().location, Point { x: 20.0, y: 20.0 });
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 11.0, y: 11.0 });
+        assert_eq!(
+            tree.layout(cb).unwrap().location,
+            Point { x: 20.0, y: 20.0 }
+        );
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 11.0, y: 11.0 }
+        );
     }
 
     /// When an intermediate ancestor becomes positioned (with a hot cache), it claims
@@ -406,22 +624,43 @@ mod oof_hoisting {
         let abs = tree
             .new_leaf(Style {
                 position: Position::Absolute,
-                inset: Rect { left: length(10.0), top: length(20.0), right: auto(), bottom: auto() },
-                size: Size { width: length(30.0), height: length(30.0) },
+                inset: Rect {
+                    left: length(10.0),
+                    top: length(20.0),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(30.0),
+                    height: length(30.0),
+                },
                 ..Default::default()
             })
             .unwrap();
         let middle_style = Style {
-            margin: Rect { left: length(40.0), top: length(40.0), right: auto(), bottom: auto() },
-            size: Size { width: length(50.0), height: length(50.0) },
+            margin: Rect {
+                left: length(40.0),
+                top: length(40.0),
+                right: auto(),
+                bottom: auto(),
+            },
+            size: Size {
+                width: length(50.0),
+                height: length(50.0),
+            },
             ..Default::default()
         };
-        let middle = tree.new_with_children(middle_style.clone(), &[abs]).unwrap();
+        let middle = tree
+            .new_with_children(middle_style.clone(), &[abs])
+            .unwrap();
         let cb = tree
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    size: Size { width: length(200.0), height: length(200.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
                     ..Default::default()
                 },
                 &[middle],
@@ -429,7 +668,10 @@ mod oof_hoisting {
             .unwrap();
 
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
 
         // Make the middle node positioned: it now claims the abspos box, whose
         // location becomes relative to the middle node.
@@ -437,15 +679,27 @@ mod oof_hoisting {
         positioned_middle.position = Position::Relative;
         tree.set_style(middle, positioned_middle).unwrap();
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
         // Page position moved by the middle node's offset
-        assert_eq!(tree.layout(middle).unwrap().location, Point { x: 40.0, y: 40.0 });
+        assert_eq!(
+            tree.layout(middle).unwrap().location,
+            Point { x: 40.0, y: 40.0 }
+        );
 
         // Back to static: the outer containing block claims it again.
         tree.set_style(middle, middle_style).unwrap();
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 10.0, y: 20.0 });
-        assert_eq!(tree.layout(middle).unwrap().location, Point { x: 40.0, y: 40.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 10.0, y: 20.0 }
+        );
+        assert_eq!(
+            tree.layout(middle).unwrap().location,
+            Point { x: 40.0, y: 40.0 }
+        );
     }
 
     /// A fixed box hoisted to the root moves to an intermediate ancestor when that
@@ -456,36 +710,67 @@ mod oof_hoisting {
         let fixed = tree
             .new_leaf(Style {
                 position: Position::Fixed,
-                inset: Rect { left: length(5.0), top: length(5.0), right: auto(), bottom: auto() },
-                size: Size { width: length(10.0), height: length(10.0) },
+                inset: Rect {
+                    left: length(5.0),
+                    top: length(5.0),
+                    right: auto(),
+                    bottom: auto(),
+                },
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
                 ..Default::default()
             })
             .unwrap();
         let abs_style = Style {
             position: Position::Absolute,
-            inset: Rect { left: length(50.0), top: length(50.0), right: auto(), bottom: auto() },
-            size: Size { width: length(80.0), height: length(80.0) },
+            inset: Rect {
+                left: length(50.0),
+                top: length(50.0),
+                right: auto(),
+                bottom: auto(),
+            },
+            size: Size {
+                width: length(80.0),
+                height: length(80.0),
+            },
             ..Default::default()
         };
         let abs = tree.new_with_children(abs_style.clone(), &[fixed]).unwrap();
         let root = tree
             .new_with_children(
-                Style { size: Size { width: length(200.0), height: length(200.0) }, ..Default::default() },
+                Style {
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
+                    ..Default::default()
+                },
                 &[abs],
             )
             .unwrap();
 
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
         // Fixed box is claimed by the root, not the abspos ancestor
-        assert_eq!(tree.layout(fixed).unwrap().location, Point { x: 5.0, y: 5.0 });
-        assert_eq!(tree.layout(abs).unwrap().location, Point { x: 50.0, y: 50.0 });
+        assert_eq!(
+            tree.layout(fixed).unwrap().location,
+            Point { x: 5.0, y: 5.0 }
+        );
+        assert_eq!(
+            tree.layout(abs).unwrap().location,
+            Point { x: 50.0, y: 50.0 }
+        );
 
         // Dirty only the fixed box: it must still be re-laid out via the root
         let mut new_fixed_style = tree.style(fixed).unwrap().clone();
         new_fixed_style.inset.left = length(7.0);
         tree.set_style(fixed, new_fixed_style).unwrap();
         tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(fixed).unwrap().location, Point { x: 7.0, y: 5.0 });
+        assert_eq!(
+            tree.layout(fixed).unwrap().location,
+            Point { x: 7.0, y: 5.0 }
+        );
     }
 
     /// Content changes inside a hoisted subtree relayout correctly through the
@@ -498,18 +783,28 @@ mod oof_hoisting {
             .new_with_children(
                 Style {
                     position: Position::Absolute,
-                    inset: Rect { left: length(10.0), top: length(10.0), right: auto(), bottom: auto() },
+                    inset: Rect {
+                        left: length(10.0),
+                        top: length(10.0),
+                        right: auto(),
+                        bottom: auto(),
+                    },
                     ..Default::default()
                 },
                 &[inner],
             )
             .unwrap();
-        let static_parent = tree.new_with_children(leaf_style(50.0, 50.0), &[abs]).unwrap();
+        let static_parent = tree
+            .new_with_children(leaf_style(50.0, 50.0), &[abs])
+            .unwrap();
         let cb = tree
             .new_with_children(
                 Style {
                     position: Position::Relative,
-                    size: Size { width: length(200.0), height: length(200.0) },
+                    size: Size {
+                        width: length(200.0),
+                        height: length(200.0),
+                    },
                     ..Default::default()
                 },
                 &[static_parent],
@@ -517,12 +812,24 @@ mod oof_hoisting {
             .unwrap();
 
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().size, Size { width: 10.0, height: 10.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().size,
+            Size {
+                width: 10.0,
+                height: 10.0
+            }
+        );
 
         // Grow the inner leaf: the hoisted abspos box must resize
         tree.set_style(inner, leaf_style(20.0, 30.0)).unwrap();
         tree.compute_layout(cb, Size::MAX_CONTENT).unwrap();
-        assert_eq!(tree.layout(abs).unwrap().size, Size { width: 20.0, height: 30.0 });
+        assert_eq!(
+            tree.layout(abs).unwrap().size,
+            Size {
+                width: 20.0,
+                height: 30.0
+            }
+        );
     }
 
     /// Hiding an ancestor of an out-of-flow box zeroes the box's rounded layout, whether or not
@@ -532,18 +839,51 @@ mod oof_hoisting {
         for position in [Position::Absolute, Position::Fixed] {
             for parent_position in [Position::Static, Position::Relative] {
                 let mut tree: TakiaTree<()> = TakiaTree::new();
-                let oof = tree.new_leaf(Style { position, ..leaf_style(30.0, 30.0) }).unwrap();
-                let parent_style = Style { position: parent_position, ..leaf_style(50.0, 50.0) };
-                let parent = tree.new_with_children(parent_style.clone(), &[oof]).unwrap();
-                let root = tree.new_with_children(leaf_style(200.0, 200.0), &[parent]).unwrap();
+                let oof = tree
+                    .new_leaf(Style {
+                        position,
+                        ..leaf_style(30.0, 30.0)
+                    })
+                    .unwrap();
+                let parent_style = Style {
+                    position: parent_position,
+                    ..leaf_style(50.0, 50.0)
+                };
+                let parent = tree
+                    .new_with_children(parent_style.clone(), &[oof])
+                    .unwrap();
+                let root = tree
+                    .new_with_children(leaf_style(200.0, 200.0), &[parent])
+                    .unwrap();
 
                 tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
-                assert_eq!(tree.layout(oof).unwrap().size, Size { width: 30.0, height: 30.0 });
+                assert_eq!(
+                    tree.layout(oof).unwrap().size,
+                    Size {
+                        width: 30.0,
+                        height: 30.0
+                    }
+                );
 
-                tree.set_style(parent, Style { display: Display::None, ..parent_style }).unwrap();
+                tree.set_style(
+                    parent,
+                    Style {
+                        display: Display::None,
+                        ..parent_style
+                    },
+                )
+                .unwrap();
                 tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
-                assert_eq!(tree.unrounded_layout(oof).size, Size::ZERO, "{position:?} in {parent_position:?}");
-                assert_eq!(tree.layout(oof).unwrap().size, Size::ZERO, "{position:?} in {parent_position:?}");
+                assert_eq!(
+                    tree.unrounded_layout(oof).size,
+                    Size::ZERO,
+                    "{position:?} in {parent_position:?}"
+                );
+                assert_eq!(
+                    tree.layout(oof).unwrap().size,
+                    Size::ZERO,
+                    "{position:?} in {parent_position:?}"
+                );
             }
         }
     }

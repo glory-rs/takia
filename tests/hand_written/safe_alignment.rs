@@ -16,7 +16,10 @@ fn grid_safe_align_self_falls_back_to_start_on_overflow() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(50.0), height: length(150.0) },
+            size: Size {
+                width: length(50.0),
+                height: length(150.0),
+            },
             align_self: Some(AlignSelf::SAFE_END),
             ..Default::default()
         })
@@ -25,7 +28,10 @@ fn grid_safe_align_self_falls_back_to_start_on_overflow() {
         .new_with_children(
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(100.0)],
                 grid_template_columns: vec![length(100.0)],
                 ..Default::default()
@@ -46,7 +52,10 @@ fn grid_safe_align_self_behaves_as_end_when_no_overflow() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(50.0), height: length(40.0) },
+            size: Size {
+                width: length(50.0),
+                height: length(40.0),
+            },
             align_self: Some(AlignSelf::SAFE_END),
             ..Default::default()
         })
@@ -55,7 +64,10 @@ fn grid_safe_align_self_behaves_as_end_when_no_overflow() {
         .new_with_children(
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(100.0)],
                 grid_template_columns: vec![length(100.0)],
                 ..Default::default()
@@ -76,7 +88,10 @@ fn grid_unsafe_align_self_keeps_overflowing_position() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(50.0), height: length(150.0) },
+            size: Size {
+                width: length(50.0),
+                height: length(150.0),
+            },
             align_self: Some(AlignSelf::END),
             ..Default::default()
         })
@@ -85,7 +100,10 @@ fn grid_unsafe_align_self_keeps_overflowing_position() {
         .new_with_children(
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(100.0)],
                 grid_template_columns: vec![length(100.0)],
                 ..Default::default()
@@ -106,7 +124,10 @@ fn grid_safe_justify_self_falls_back_to_start_on_overflow() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(150.0), height: length(50.0) },
+            size: Size {
+                width: length(150.0),
+                height: length(50.0),
+            },
             justify_self: Some(JustifySelf::SAFE_END),
             ..Default::default()
         })
@@ -115,7 +136,10 @@ fn grid_safe_justify_self_falls_back_to_start_on_overflow() {
         .new_with_children(
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(100.0)],
                 grid_template_columns: vec![length(100.0)],
                 ..Default::default()
@@ -135,7 +159,10 @@ fn grid_safe_justify_self_rtl_falls_back_to_rtl_start_edge() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(150.0), height: length(50.0) },
+            size: Size {
+                width: length(150.0),
+                height: length(50.0),
+            },
             justify_self: Some(JustifySelf::SAFE_END),
             ..Default::default()
         })
@@ -145,7 +172,10 @@ fn grid_safe_justify_self_rtl_falls_back_to_rtl_start_edge() {
             Style {
                 display: Display::Grid,
                 direction: Direction::Rtl,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(100.0)],
                 grid_template_columns: vec![length(100.0)],
                 ..Default::default()
@@ -166,16 +196,31 @@ fn grid_safe_justify_self_rtl_falls_back_to_rtl_start_edge() {
 fn grid_safe_align_content_overflow_falls_back_to_start() {
     let mut takia = new_test_tree();
     let child_a = takia
-        .new_leaf(Style { size: Size { width: length(40.0), height: length(80.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(40.0),
+                height: length(80.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let child_b = takia
-        .new_leaf(Style { size: Size { width: length(40.0), height: length(80.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(40.0),
+                height: length(80.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let root = takia
         .new_with_children(
             Style {
                 display: Display::Grid,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 grid_template_rows: vec![length(80.0), length(80.0)],
                 grid_template_columns: vec![length(40.0)],
                 align_content: AlignContent::SAFE_END,
@@ -198,7 +243,10 @@ fn flex_safe_align_self_falls_back_to_start_on_overflow() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(50.0), height: length(150.0) },
+            size: Size {
+                width: length(50.0),
+                height: length(150.0),
+            },
             align_self: Some(AlignSelf::SAFE_END),
             ..Default::default()
         })
@@ -207,7 +255,10 @@ fn flex_safe_align_self_falls_back_to_start_on_overflow() {
         .new_with_children(
             Style {
                 display: Display::Flex,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 ..Default::default()
             },
             &[child],
@@ -226,7 +277,10 @@ fn flex_unsafe_align_self_keeps_overflowing_position() {
     let mut takia = new_test_tree();
     let child = takia
         .new_leaf(Style {
-            size: Size { width: length(50.0), height: length(150.0) },
+            size: Size {
+                width: length(50.0),
+                height: length(150.0),
+            },
             align_self: Some(AlignSelf::END),
             ..Default::default()
         })
@@ -235,7 +289,10 @@ fn flex_unsafe_align_self_keeps_overflowing_position() {
         .new_with_children(
             Style {
                 display: Display::Flex,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 ..Default::default()
             },
             &[child],
@@ -253,16 +310,31 @@ fn flex_unsafe_align_self_keeps_overflowing_position() {
 fn flex_safe_justify_content_falls_back_to_start_on_overflow() {
     let mut takia = new_test_tree();
     let child_a = takia
-        .new_leaf(Style { size: Size { width: length(80.0), height: length(50.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(80.0),
+                height: length(50.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let child_b = takia
-        .new_leaf(Style { size: Size { width: length(80.0), height: length(50.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(80.0),
+                height: length(50.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let root = takia
         .new_with_children(
             Style {
                 display: Display::Flex,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 justify_content: JustifyContent::SAFE_END,
                 ..Default::default()
             },
@@ -282,17 +354,32 @@ fn flex_safe_justify_content_falls_back_to_start_on_overflow() {
 fn flex_safe_align_content_falls_back_to_start_on_multiline_overflow() {
     let mut takia = new_test_tree();
     let child_a = takia
-        .new_leaf(Style { size: Size { width: length(60.0), height: length(80.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(60.0),
+                height: length(80.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let child_b = takia
-        .new_leaf(Style { size: Size { width: length(60.0), height: length(80.0) }, ..Default::default() })
+        .new_leaf(Style {
+            size: Size {
+                width: length(60.0),
+                height: length(80.0),
+            },
+            ..Default::default()
+        })
         .unwrap();
     let root = takia
         .new_with_children(
             Style {
                 display: Display::Flex,
                 flex_wrap: FlexWrap::Wrap,
-                size: Size { width: length(100.0), height: length(100.0) },
+                size: Size {
+                    width: length(100.0),
+                    height: length(100.0),
+                },
                 align_content: AlignContent::SAFE_END,
                 ..Default::default()
             },

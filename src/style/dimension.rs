@@ -3,11 +3,12 @@ use super::CompactLength;
 use crate::geometry::Rect;
 use crate::style_helpers::{FromLength, FromPercent, TakiaAuto, TakiaZero};
 #[cfg(feature = "parse")]
-use crate::util::parse::{from_str_from_css, CssParseResult, FromCss, Parser, Token};
+use crate::util::parse::{CssParseResult, FromCss, Parser, Token, from_str_from_css};
 
 /// A unit of linear measurement
 ///
-/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and [`Size<T>`](crate::geometry::Size).
+/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and
+/// [`Size<T>`](crate::geometry::Size).
 #[derive(Copy, Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct LengthPercentage(pub(crate) CompactLength);
@@ -48,7 +49,8 @@ impl LengthPercentage {
 
     /// A percentage length relative to the size of the containing block.
     ///
-    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range [0.0, 100.0]**
+    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range
+    /// [0.0, 100.0]**
     #[inline(always)]
     pub const fn percent(val: f32) -> Self {
         Self(CompactLength::percent(val))
@@ -133,8 +135,12 @@ impl<'de> serde::Deserialize<'de> for LengthPercentage {
         D: serde::Deserializer<'de>,
     {
         let inner = CompactLength::deserialize(deserializer)?;
-        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is not supported
-        if matches!(inner.tag(), CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG) {
+        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is
+        // not supported
+        if matches!(
+            inner.tag(),
+            CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG
+        ) {
             Ok(Self(inner))
         } else {
             Err(serde::de::Error::custom("Invalid tag"))
@@ -144,7 +150,8 @@ impl<'de> serde::Deserialize<'de> for LengthPercentage {
 
 /// A unit of linear measurement
 ///
-/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and [`Size<T>`](crate::geometry::Size).
+/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and
+/// [`Size<T>`](crate::geometry::Size).
 #[derive(Copy, Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct LengthPercentageAuto(pub(crate) CompactLength);
@@ -194,7 +201,8 @@ impl LengthPercentageAuto {
 
     /// A percentage length relative to the size of the containing block.
     ///
-    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range [0.0, 100.0]**
+    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range
+    /// [0.0, 100.0]**
     #[inline(always)]
     pub const fn percent(val: f32) -> Self {
         Self(CompactLength::percent(val))
@@ -235,7 +243,11 @@ impl LengthPercentageAuto {
     ///   - Some(resolved) using the provided context for Percent variants
     ///   - None for Auto variants
     #[inline(always)]
-    pub fn resolve_to_option(self, context: f32, calc_resolver: impl Fn(*const (), f32) -> f32) -> Option<f32> {
+    pub fn resolve_to_option(
+        self,
+        context: f32,
+        calc_resolver: impl Fn(*const (), f32) -> f32,
+    ) -> Option<f32> {
         match self.0.tag() {
             CompactLength::LENGTH_TAG => Some(self.0.value()),
             CompactLength::PERCENT_TAG => Some(context * self.0.value()),
@@ -312,8 +324,12 @@ impl<'de> serde::Deserialize<'de> for LengthPercentageAuto {
         D: serde::Deserializer<'de>,
     {
         let inner = CompactLength::deserialize(deserializer)?;
-        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is not supported
-        if matches!(inner.tag(), CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG | CompactLength::AUTO_TAG) {
+        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is
+        // not supported
+        if matches!(
+            inner.tag(),
+            CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG | CompactLength::AUTO_TAG
+        ) {
             Ok(Self(inner))
         } else {
             Err(serde::de::Error::custom("Invalid tag"))
@@ -323,7 +339,8 @@ impl<'de> serde::Deserialize<'de> for LengthPercentageAuto {
 
 /// A unit of linear measurement
 ///
-/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and [`Size<T>`](crate::geometry::Size).
+/// This is commonly combined with [`Rect`], [`Point`](crate::geometry::Point) and
+/// [`Size<T>`](crate::geometry::Size).
 #[derive(Copy, Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Dimension(pub(crate) CompactLength);
@@ -370,14 +387,19 @@ impl FromCss for Dimension {
                 "content" => Ok(Self::content()),
                 _ => Err(cssparser::ParseError::unexpected_token())?,
             },
-            Token::Function(ref name) if name.as_ref() == "fit-content" => parser.parse_nested_block(|parser| {
-                let token = parser.next()?.clone();
-                match token {
-                    Token::Percentage { unit_value, .. } => Ok(Self::fit_content_percent(unit_value)),
-                    Token::Dimension { unit, value, .. } if unit == "px" => Ok(Self::fit_content_px(value)),
-                    _token => Err(cssparser::ParseError::unexpected_token())?,
-                }
-            }),
+            Token::Function(ref name) if name.as_ref() == "fit-content" => parser
+                .parse_nested_block(|parser| {
+                    let token = parser.next()?.clone();
+                    match token {
+                        Token::Percentage { unit_value, .. } => {
+                            Ok(Self::fit_content_percent(unit_value))
+                        }
+                        Token::Dimension { unit, value, .. } if unit == "px" => {
+                            Ok(Self::fit_content_px(value))
+                        }
+                        _token => Err(cssparser::ParseError::unexpected_token())?,
+                    }
+                }),
             _token => Err(cssparser::ParseError::unexpected_token())?,
         }
     }
@@ -395,7 +417,8 @@ impl Dimension {
 
     /// A percentage length relative to the size of the containing block.
     ///
-    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range [0.0, 100.0]**
+    /// **NOTE: percentages are represented as a f32 value in the range [0.0, 1.0] NOT the range
+    /// [0.0, 100.0]**
     #[inline(always)]
     pub const fn percent(val: f32) -> Self {
         Self(CompactLength::percent(val))
@@ -409,14 +432,16 @@ impl Dimension {
     }
 
     /// The size should be the "min-content" size.
-    /// This is the smallest size that can fit the item's contents with ALL soft line-wrapping opportunities taken
+    /// This is the smallest size that can fit the item's contents with ALL soft line-wrapping
+    /// opportunities taken
     #[inline(always)]
     pub const fn min_content() -> Self {
         Self(CompactLength::min_content())
     }
 
     /// The size should be the "max-content" size.
-    /// This is the smallest size that can fit the item's contents with NO soft line-wrapping opportunities taken
+    /// This is the smallest size that can fit the item's contents with NO soft line-wrapping
+    /// opportunities taken
     #[inline(always)]
     pub const fn max_content() -> Self {
         Self(CompactLength::max_content())
@@ -449,7 +474,8 @@ impl Dimension {
     /// The size should be an automatic size based on the box's content
     /// (<https://www.w3.org/TR/css-flexbox-1/#valdef-flex-basis-content>)
     ///
-    /// This keyword is only valid for `flex-basis`. In any other context it behaves as [`auto`](Self::auto).
+    /// This keyword is only valid for `flex-basis`. In any other context it behaves as
+    /// [`auto`](Self::auto).
     #[inline(always)]
     pub const fn content() -> Self {
         Self(CompactLength::content())
@@ -473,8 +499,8 @@ impl Dimension {
         Self(CompactLength::calc(ptr))
     }
 
-    /// A `fit-content()` value whose limit is a `calc()` value. The value passed here is treated as an opaque
-    /// handle to the actual calc representation and may be a pointer, index, etc.
+    /// A `fit-content()` value whose limit is a `calc()` value. The value passed here is treated as
+    /// an opaque handle to the actual calc representation and may be a pointer, index, etc.
     ///
     /// The low 3 bits are used as a tag value and will be returned as 0.
     #[inline]
@@ -564,10 +590,14 @@ impl Dimension {
             CompactLength::MIN_CONTENT_TAG => ExpandedDimension::MinContent,
             CompactLength::MAX_CONTENT_TAG => ExpandedDimension::MaxContent,
             CompactLength::FIT_CONTENT_PX_TAG => ExpandedDimension::FitContentPx(self.0.value()),
-            CompactLength::FIT_CONTENT_PERCENT_TAG => ExpandedDimension::FitContentPercent(self.0.value()),
+            CompactLength::FIT_CONTENT_PERCENT_TAG => {
+                ExpandedDimension::FitContentPercent(self.0.value())
+            }
             CompactLength::FIT_CONTENT_KEYWORD_TAG => ExpandedDimension::FitContent,
             #[cfg(feature = "calc")]
-            _ if self.0.is_fit_content_calc() => ExpandedDimension::FitContentCalc(self.0.calc_value()),
+            _ if self.0.is_fit_content_calc() => {
+                ExpandedDimension::FitContentCalc(self.0.calc_value())
+            }
             CompactLength::STRETCH_TAG => ExpandedDimension::Stretch,
             CompactLength::CONTENT_TAG => ExpandedDimension::Content,
             #[cfg(feature = "calc")]
@@ -597,7 +627,8 @@ pub enum ExpandedDimension {
     FitContentPx(f32),
     /// A `fit-content(...)` value with a percentage limit (see [`Dimension::fit_content_percent`])
     FitContentPercent(f32),
-    /// The size is the fit-content size with a `calc()` limit (an opaque handle to the calc representation)
+    /// The size is the fit-content size with a `calc()` limit (an opaque handle to the calc
+    /// representation)
     #[cfg(feature = "calc")]
     FitContentCalc(*const ()),
     /// The `fit-content` keyword with no limit (see [`Dimension::fit_content`])
@@ -646,7 +677,8 @@ impl<'de> serde::Deserialize<'de> for Dimension {
         D: serde::Deserializer<'de>,
     {
         let inner = CompactLength::deserialize(deserializer)?;
-        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is not supported
+        // Note: validation intentionally excludes the CALC_TAG as deserializing calc() values is
+        // not supported
         if matches!(
             inner.tag(),
             CompactLength::LENGTH_TAG
@@ -708,23 +740,39 @@ mod expand_tests {
 
     #[test]
     fn length_percentage_round_trips() {
-        let cases = [LengthPercentage::length(12.0), LengthPercentage::percent(0.5), LengthPercentage::ZERO];
+        let cases = [
+            LengthPercentage::length(12.0),
+            LengthPercentage::percent(0.5),
+            LengthPercentage::ZERO,
+        ];
         for value in cases {
             assert_eq!(LengthPercentage::from(value.expand()), value);
             assert_eq!(ExpandedLengthPercentage::from(value), value.expand());
         }
-        assert_eq!(LengthPercentage::length(3.0).expand(), ExpandedLengthPercentage::Length(3.0));
-        assert_eq!(LengthPercentage::percent(0.25).expand(), ExpandedLengthPercentage::Percent(0.25));
+        assert_eq!(
+            LengthPercentage::length(3.0).expand(),
+            ExpandedLengthPercentage::Length(3.0)
+        );
+        assert_eq!(
+            LengthPercentage::percent(0.25).expand(),
+            ExpandedLengthPercentage::Percent(0.25)
+        );
     }
 
     #[test]
     fn length_percentage_auto_round_trips() {
-        let cases =
-            [LengthPercentageAuto::length(12.0), LengthPercentageAuto::percent(0.5), LengthPercentageAuto::auto()];
+        let cases = [
+            LengthPercentageAuto::length(12.0),
+            LengthPercentageAuto::percent(0.5),
+            LengthPercentageAuto::auto(),
+        ];
         for value in cases {
             assert_eq!(LengthPercentageAuto::from(value.expand()), value);
         }
-        assert_eq!(LengthPercentageAuto::auto().expand(), ExpandedLengthPercentageAuto::Auto);
+        assert_eq!(
+            LengthPercentageAuto::auto().expand(),
+            ExpandedLengthPercentageAuto::Auto
+        );
     }
 
     #[test]
@@ -744,7 +792,10 @@ mod expand_tests {
         for value in cases {
             assert_eq!(Dimension::from(value.expand()), value);
         }
-        assert_eq!(Dimension::fit_content_px(30.0).expand(), ExpandedDimension::FitContentPx(30.0));
+        assert_eq!(
+            Dimension::fit_content_px(30.0).expand(),
+            ExpandedDimension::FitContentPx(30.0)
+        );
         assert_eq!(Dimension::content().expand(), ExpandedDimension::Content);
     }
 
@@ -752,11 +803,29 @@ mod expand_tests {
     #[test]
     fn calc_round_trips() {
         let handle = calc_handle();
-        assert_eq!(LengthPercentage::calc(handle).expand(), ExpandedLengthPercentage::Calc(handle));
-        assert_eq!(LengthPercentage::from(ExpandedLengthPercentage::Calc(handle)), LengthPercentage::calc(handle));
-        assert_eq!(Dimension::calc(handle).expand(), ExpandedDimension::Calc(handle));
-        assert_eq!(Dimension::fit_content_calc(handle).expand(), ExpandedDimension::FitContentCalc(handle));
-        assert_eq!(Dimension::from(ExpandedDimension::FitContentCalc(handle)), Dimension::fit_content_calc(handle));
-        assert_eq!(LengthPercentageAuto::calc(handle).expand(), ExpandedLengthPercentageAuto::Calc(handle));
+        assert_eq!(
+            LengthPercentage::calc(handle).expand(),
+            ExpandedLengthPercentage::Calc(handle)
+        );
+        assert_eq!(
+            LengthPercentage::from(ExpandedLengthPercentage::Calc(handle)),
+            LengthPercentage::calc(handle)
+        );
+        assert_eq!(
+            Dimension::calc(handle).expand(),
+            ExpandedDimension::Calc(handle)
+        );
+        assert_eq!(
+            Dimension::fit_content_calc(handle).expand(),
+            ExpandedDimension::FitContentCalc(handle)
+        );
+        assert_eq!(
+            Dimension::from(ExpandedDimension::FitContentCalc(handle)),
+            Dimension::fit_content_calc(handle)
+        );
+        assert_eq!(
+            LengthPercentageAuto::calc(handle).expand(),
+            ExpandedLengthPercentageAuto::Calc(handle)
+        );
     }
 }
