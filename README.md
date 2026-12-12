@@ -20,6 +20,9 @@ takia = "=0.15.0"
 
 The layout tree type is `TakiaTree`; the built-in tree feature is `takia_tree`. Other algorithm features retain their functionality.
 
+Takia always requires `alloc`, including in `no_std` builds, and uses strict provenance APIs
+unconditionally. Remove `alloc` and `strict_provenance` from your Takia feature list.
+
 ## Branches and releases
 
 - `main` contains this project's maintained implementation, namespace and release tooling.
