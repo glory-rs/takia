@@ -6,7 +6,7 @@ use slotmap::SecondaryMap;
 /// Node contexts, hashed with FxHash.
 type SecondaryMap<K, V> =
     slotmap::SparseSecondaryMap<K, V, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>;
-use slotmap::{DefaultKey, SlotMap};
+use slotmap::{DefaultKey, SecondaryMap as Topology, SlotMap};
 
 use crate::CacheTree;
 #[cfg(feature = "block_layout")]
@@ -37,7 +37,7 @@ use crate::{LayoutGridContainer, compute::compute_grid_layout};
 /// The error Takia generates on invalid operations
 pub type TakiaResult<T> = Result<T, TakiaError>;
 
-/// An error that occurs while trying to access or modify a node's children by index.
+/// An error that occurs while accessing or changing the tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TakiaError {
     /// The parent node does not have a child at `child_index`. It only has `child_count` children
@@ -49,6 +49,14 @@ pub enum TakiaError {
         /// The total number of children the parent has
         child_count: usize,
     },
+    /// A child would occur twice under one parent.
+    DuplicateChild(NodeId),
+    /// Attaching the child would create a cycle.
+    Cycle(NodeId),
+    /// The child belongs to another parent or is detached.
+    NotAChild(NodeId),
+    /// The removal range is invalid for this parent.
+    InvalidChildRange(NodeId),
     /// The parent node was not found in the [`TakiaTree`](crate::TakiaTree) instance.
     InvalidParentNode(NodeId),
     /// The child node was not found in the [`TakiaTree`](crate::TakiaTree) instance.
@@ -69,6 +77,12 @@ impl core::fmt::Display for TakiaError {
                     f,
                     "Index (is {child_index}) should be < child_count ({child_count}) for parent node {parent:?}"
                 )
+            }
+            TakiaError::DuplicateChild(child) => write!(f, "Duplicate child {child:?}"),
+            TakiaError::Cycle(child) => write!(f, "Attaching {child:?} would create a cycle"),
+            TakiaError::NotAChild(child) => write!(f, "{child:?} is not a child of this parent"),
+            TakiaError::InvalidChildRange(parent) => {
+                write!(f, "Invalid child range for {parent:?}")
             }
             TakiaError::InvalidParentNode(parent) => {
                 write!(f, "Parent Node {parent:?} is not in the TakiaTree instance")
@@ -167,15 +181,10 @@ pub struct TakiaTree<NodeContext = ()> {
     /// Functions/closures that compute the intrinsic size of leaf nodes
     node_context_data: SecondaryMap<DefaultKey, NodeContext>,
 
-    /// The children of each node
-    ///
-    /// The indexes in the outer vector correspond to the position of the parent [`NodeData`]
-    children: SlotMap<DefaultKey, ChildrenVec<NodeId>>,
-
-    /// The parents of each node
-    ///
-    /// The indexes in the outer vector correspond to the position of the child [`NodeData`]
-    parents: SlotMap<DefaultKey, Option<NodeId>>,
+    /// Only `nodes` allocates identities. Both dense relation maps use its exact keys.
+    children: Topology<DefaultKey, ChildrenVec<NodeId>>,
+    /// The parent of each node, or None for detached roots.
+    parents: Topology<DefaultKey, Option<NodeId>>,
 
     /// Layout mode configuration
     config: TakiaConfig,
@@ -632,8 +641,8 @@ impl<NodeContext> TakiaTree<NodeContext> {
             // TODO: make this method const upstream,
             // so constructors here can be const
             nodes: SlotMap::with_capacity(capacity),
-            children: SlotMap::with_capacity(capacity),
-            parents: SlotMap::with_capacity(capacity),
+            children: Topology::with_capacity(capacity),
+            parents: Topology::with_capacity(capacity),
             #[cfg(feature = "std")]
             node_context_data: SecondaryMap::with_capacity_and_hasher(capacity, Default::default()),
             #[cfg(not(feature = "std"))]
@@ -652,51 +661,34 @@ impl<NodeContext> TakiaTree<NodeContext> {
         self.config.use_rounding = false;
     }
 
-    /// Creates and adds a new unattached leaf node to the tree, and returns the node of the new
-    /// node
+    /// Creates a new detached leaf.
     pub fn new_leaf(&mut self, layout: Style) -> TakiaResult<NodeId> {
         let id = self.nodes.insert(NodeData::new(layout));
-        let _ = self.children.insert(new_vec_with_capacity(0));
-        let _ = self.parents.insert(None);
-
+        self.children.insert(id, new_vec_with_capacity(0));
+        self.parents.insert(id, None);
         Ok(id.into())
     }
 
-    /// Creates and adds a new unattached leaf node to the tree, and returns the [`NodeId`] of the
-    /// new node
-    ///
-    /// Creates and adds a new leaf node with a supplied context
+    /// Creates a new detached leaf with a measurement context.
     pub fn new_leaf_with_context(
         &mut self,
         layout: Style,
         context: NodeContext,
     ) -> TakiaResult<NodeId> {
-        let mut data = NodeData::new(layout);
-        data.has_context = true;
-
-        let id = self.nodes.insert(data);
-        self.node_context_data.insert(id, context);
-
-        let _ = self.children.insert(new_vec_with_capacity(0));
-        let _ = self.parents.insert(None);
-
-        Ok(id.into())
+        let node = self.new_leaf(layout)?;
+        self.nodes[node.into()].has_context = true;
+        self.node_context_data.insert(node.into(), context);
+        Ok(node)
     }
 
-    /// Creates and adds a new node, which may have any number of `children`
+    /// Creates a new node, moving each child from its previous parent.
+    /// Invalid or duplicate children leave the tree unchanged.
     pub fn new_with_children(&mut self, layout: Style, children: &[NodeId]) -> TakiaResult<NodeId> {
-        let id = NodeId::from(self.nodes.insert(NodeData::new(layout)));
-
-        for child in children {
-            self.parents[(*child).into()] = Some(id);
-        }
-
-        let _ = self
-            .children
-            .insert(children.iter().copied().collect::<_>());
-        let _ = self.parents.insert(None);
-
-        Ok(id)
+        self.validate_children(None, children)?;
+        let node = self.new_leaf(layout)?;
+        self.adopt(node, children);
+        self.children[node.into()].extend_from_slice(children);
+        Ok(node)
     }
 
     /// Drops all nodes in the tree
@@ -715,11 +707,11 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Returns the id of the node removed.
     pub fn remove(&mut self, node: NodeId) -> TakiaResult<NodeId> {
         let key = node.into();
+        if !self.contains(node) {
+            return Err(TakiaError::InvalidInputNode(node));
+        }
         if let Some(parent) = self.parents[key] {
-            if let Some(children) = self.children.get_mut(parent.into()) {
-                children.retain(|f| *f != node);
-            }
-            self.mark_dirty(parent)?;
+            self.remove_child(parent, node)?;
         }
 
         // Remove "parent" references to a node when removing that node
@@ -745,6 +737,9 @@ impl<NodeContext> TakiaTree<NodeContext> {
         measure: Option<NodeContext>,
     ) -> TakiaResult<()> {
         let key = node.into();
+        if !self.contains(node) {
+            return Err(TakiaError::InvalidInputNode(node));
+        }
         if let Some(measure) = measure {
             self.nodes[key].has_context = true;
             self.node_context_data.insert(key, measure);
@@ -761,47 +756,141 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Gets a reference to the the context data associated with the node
     #[inline]
     pub fn get_node_context(&self, node: NodeId) -> Option<&NodeContext> {
+        self.node_data(node).ok()?;
         self.node_context_data.get(node.into())
     }
 
-    /// Gets a mutable reference to the the context data associated with the node
+    /// Invalidates cached measurements before providing mutable access.
     #[inline]
     pub fn get_node_context_mut(&mut self, node: NodeId) -> Option<&mut NodeContext> {
-        self.node_context_data.get_mut(node.into())
+        let [context] = self.get_disjoint_node_context_mut([node])?;
+        Some(context)
     }
 
-    /// Gets mutable references to the the context data associated with the nodes. All keys must be
-    /// valid and disjoint, otherwise None is returned.
+    /// Invalidates each node and its ancestors on success. Missing contexts and duplicate
+    /// keys return None without invalidating any measurements.
     pub fn get_disjoint_node_context_mut<const N: usize>(
         &mut self,
         keys: [NodeId; N],
     ) -> Option<[&mut NodeContext; N]> {
-        self.node_context_data
-            .get_disjoint_mut(keys.map(|k| k.into()))
+        if !keys.iter().all(|&node| self.contains(node)) {
+            return None;
+        }
+        let contexts = self
+            .node_context_data
+            .get_disjoint_mut(keys.map(Into::into))?;
+        for key in keys {
+            Self::invalidate(&mut self.nodes, &self.parents, key);
+        }
+        Some(contexts)
     }
 
-    /// Adds a `child` node under the supplied `parent`
-    pub fn add_child(&mut self, parent: NodeId, child: NodeId) -> TakiaResult<()> {
-        let parent_key = parent.into();
-        let child_key = child.into();
-        self.parents[child_key] = Some(parent);
-        self.children[parent_key].push(child);
-        self.mark_dirty(parent)?;
+    /// KeyData::from_ffi normalizes the generation bits. Reject noncanonical IDs before
+    /// comparing them to stored IDs for duplicates, ancestry or parent membership.
+    fn node_data(&self, id: NodeId) -> TakiaResult<&NodeData> {
+        let key = DefaultKey::from(id);
+        if NodeId::from(key) != id {
+            return Err(TakiaError::InvalidInputNode(id));
+        }
+        self.nodes.get(key).ok_or(TakiaError::InvalidInputNode(id))
+    }
 
+    fn contains(&self, id: NodeId) -> bool {
+        self.node_data(id).is_ok()
+    }
+
+    /// Validate the parent before indexing its ordered children.
+    fn children_of(&self, parent: NodeId) -> TakiaResult<&[NodeId]> {
+        if !self.contains(parent) {
+            return Err(TakiaError::InvalidParentNode(parent));
+        }
+        Ok(&self.children[parent.into()])
+    }
+
+    /// Validate all child IDs and check for cycles before changing any links.
+    fn validate_children(&self, parent: Option<NodeId>, children: &[NodeId]) -> TakiaResult<()> {
+        for &child in children {
+            if !self.contains(child) {
+                return Err(TakiaError::InvalidChildNode(child));
+            }
+        }
+        // Small lists, including individual inserts, need no scratch allocation.
+        let mut sorted = Vec::new();
+        if children.len() > 8 {
+            sorted.extend_from_slice(children);
+            sorted.sort_unstable_by_key(|&node| u64::from(node));
+            if let Some(pair) = sorted.windows(2).find(|pair| pair[0] == pair[1]) {
+                return Err(TakiaError::DuplicateChild(pair[0]));
+            }
+        } else {
+            for (i, &child) in children.iter().enumerate() {
+                if children[..i].contains(&child) {
+                    return Err(TakiaError::DuplicateChild(child));
+                }
+            }
+        }
+        let mut ancestor = parent;
+        while let Some(node) = ancestor {
+            let found = if sorted.is_empty() {
+                children.contains(&node)
+            } else {
+                sorted
+                    .binary_search_by_key(&u64::from(node), |&child| u64::from(child))
+                    .is_ok()
+            };
+            if found {
+                return Err(TakiaError::Cycle(node));
+            }
+            ancestor = self.parent(node);
+        }
         Ok(())
     }
 
-    /// Inserts a `child` node at the given `child_index` under the supplied `parent`, shifting all
-    /// children after it to the right.
+    /// All validation precedes this step. Rewrite reverse edges first so each previous
+    /// parent's list can be filtered in one pass, including bulk moves between wide trees.
+    fn adopt(&mut self, parent: NodeId, children: &[NodeId]) {
+        let mut previous = Vec::new();
+        for &child in children {
+            if let Some(old) = self.parents[child.into()].replace(parent) {
+                previous.push(old);
+            }
+        }
+        previous.sort_unstable_by_key(|&node| u64::from(node));
+        previous.dedup();
+        for old in previous {
+            self.children[old.into()].retain(|child| self.parents[(*child).into()] == Some(old));
+            Self::invalidate(&mut self.nodes, &self.parents, old);
+        }
+        Self::invalidate(&mut self.nodes, &self.parents, parent);
+    }
+
+    /// Check a single insertion against the existing siblings and reparent its child.
+    fn adopt_one(&mut self, parent: NodeId, child: NodeId) -> TakiaResult<()> {
+        let children = core::slice::from_ref(&child);
+        self.validate_children(Some(parent), children)?;
+        if self.parent(child) == Some(parent) {
+            return Err(TakiaError::DuplicateChild(child));
+        }
+        self.adopt(parent, children);
+        Ok(())
+    }
+
+    /// Append a child, moving it from its old parent. A duplicate is an error.
+    pub fn add_child(&mut self, parent: NodeId, child: NodeId) -> TakiaResult<()> {
+        self.children_of(parent)?;
+        self.adopt_one(parent, child)?;
+        self.children[parent.into()].push(child);
+        Ok(())
+    }
+
+    /// Insert a child, moving it from its old parent. A duplicate is an error.
     pub fn insert_child_at_index(
         &mut self,
         parent: NodeId,
         child_index: usize,
         child: NodeId,
     ) -> TakiaResult<()> {
-        let parent_key = parent.into();
-
-        let child_count = self.children[parent_key].len();
+        let child_count = self.children_of(parent)?.len();
         if child_index > child_count {
             return Err(TakiaError::ChildIndexOutOfBounds {
                 parent,
@@ -809,52 +898,35 @@ impl<NodeContext> TakiaTree<NodeContext> {
                 child_count,
             });
         }
-
-        self.parents[child.into()] = Some(parent);
-        self.children[parent_key].insert(child_index, child);
-        self.mark_dirty(parent)?;
-
+        self.adopt_one(parent, child)?;
+        self.children[parent.into()].insert(child_index, child);
         Ok(())
     }
 
-    /// Directly sets the `children` of the supplied `parent`
+    /// Replace the entire ordered list, moving children from their previous parents.
     pub fn set_children(&mut self, parent: NodeId, children: &[NodeId]) -> TakiaResult<()> {
-        let parent_key = parent.into();
-
-        // Remove node as parent from all its current children.
-        for child in &self.children[parent_key] {
-            self.parents[(*child).into()] = None;
+        if self.children_of(parent)? == children {
+            return Ok(());
         }
-
-        // Build up relation node <-> child
-        for &child in children {
-            // Remove child from previous parent
-            if let Some(previous_parent) = self.parents[child.into()] {
-                self.remove_child(previous_parent, child).unwrap();
-            }
-            self.parents[child.into()] = Some(parent);
+        self.validate_children(Some(parent), children)?;
+        for child in self.children[parent.into()].drain(..) {
+            self.parents[child.into()] = None;
         }
-
-        let parent_children = &mut self.children[parent_key];
-        parent_children.clear();
-        children
-            .iter()
-            .for_each(|child| parent_children.push(*child));
-
-        self.mark_dirty(parent)?;
-
+        self.adopt(parent, children);
+        self.children[parent.into()].extend_from_slice(children);
         Ok(())
     }
 
-    /// Removes the `child` of the parent `node`
-    ///
-    /// The child is not removed from the tree entirely, it is simply no longer attached to its
-    /// previous parent.
+    /// Detach a child. Invalid IDs and unrelated nodes leave the tree unchanged.
     pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> TakiaResult<NodeId> {
-        let index = self.children[parent.into()]
+        let children = self.children_of(parent)?;
+        if !self.contains(child) {
+            return Err(TakiaError::InvalidChildNode(child));
+        }
+        let index = children
             .iter()
-            .position(|n| *n == child)
-            .unwrap();
+            .position(|&id| id == child)
+            .ok_or(TakiaError::NotAChild(child))?;
         self.remove_child_at_index(parent, index)
     }
 
@@ -867,16 +939,8 @@ impl<NodeContext> TakiaTree<NodeContext> {
         parent: NodeId,
         child_index: usize,
     ) -> TakiaResult<NodeId> {
+        self.child_at_index(parent, child_index)?;
         let parent_key = parent.into();
-        let child_count = self.children[parent_key].len();
-        if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds {
-                parent,
-                child_index,
-                child_count,
-            });
-        }
-
         let child = self.children[parent_key].remove(child_index);
         self.parents[child.into()] = None;
 
@@ -890,13 +954,28 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Children are not removed from the tree entirely, they are simply no longer attached to their
     /// previous parent.
     ///
-    /// Function will panic if given range is invalid. See [`core::slice::range`]
+    /// Invalid ranges leave the tree unchanged.
     pub fn remove_children_range<R>(&mut self, parent: NodeId, range: R) -> TakiaResult<()>
     where
         R: core::ops::RangeBounds<usize>,
     {
-        let parent_key = parent.into();
-        for child in self.children[parent_key].drain(range) {
+        use core::ops::Bound::{Excluded, Included, Unbounded};
+        let len = self.children_of(parent)?.len();
+        let invalid = TakiaError::InvalidChildRange(parent);
+        let start = match range.start_bound() {
+            Included(&n) => n,
+            Excluded(&n) => n.checked_add(1).ok_or_else(|| invalid.clone())?,
+            Unbounded => 0,
+        };
+        let end = match range.end_bound() {
+            Excluded(&n) => n,
+            Included(&n) => n.checked_add(1).ok_or_else(|| invalid.clone())?,
+            Unbounded => len,
+        };
+        if start > end || end > len {
+            return Err(invalid);
+        }
+        for child in self.children[parent.into()].drain(start..end) {
             self.parents[child.into()] = None;
         }
 
@@ -915,40 +994,27 @@ impl<NodeContext> TakiaTree<NodeContext> {
         child_index: usize,
         new_child: NodeId,
     ) -> TakiaResult<NodeId> {
-        let parent_key = parent.into();
-
-        let child_count = self.children[parent_key].len();
-        if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds {
-                parent,
-                child_index,
-                child_count,
-            });
+        let old_child = self.child_at_index(parent, child_index)?;
+        if old_child != new_child {
+            self.adopt_one(parent, new_child)?;
+            self.children[parent.into()][child_index] = new_child;
+            self.parents[old_child.into()] = None;
         }
-
-        self.parents[new_child.into()] = Some(parent);
-        let old_child = core::mem::replace(&mut self.children[parent_key][child_index], new_child);
-        self.parents[old_child.into()] = None;
-
-        self.mark_dirty(parent)?;
-
         Ok(old_child)
     }
 
     /// Returns the child node of the parent `node` at the provided `child_index`
     #[inline]
     pub fn child_at_index(&self, parent: NodeId, child_index: usize) -> TakiaResult<NodeId> {
-        let parent_key = parent.into();
-        let child_count = self.children[parent_key].len();
-        if child_index >= child_count {
-            return Err(TakiaError::ChildIndexOutOfBounds {
+        let children = self.children_of(parent)?;
+        children
+            .get(child_index)
+            .copied()
+            .ok_or(TakiaError::ChildIndexOutOfBounds {
                 parent,
                 child_index,
-                child_count,
-            });
-        }
-
-        Ok(self.children[parent_key][child_index])
+                child_count: children.len(),
+            })
     }
 
     /// Returns the total number of nodes in the tree
@@ -968,19 +1034,22 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// Returns a list of children that belong to the parent node
     pub fn children(&self, parent: NodeId) -> TakiaResult<Vec<NodeId>> {
-        Ok(self.children[parent.into()].clone())
+        Ok(self.children_of(parent)?.to_vec())
     }
 
     /// Returns the out-of-flow (absolute/fixed) boxes whose containing block is `node`, as
     /// recorded by the last layout. These boxes are laid out by `node` rather than by their
     /// parent, and their [`Layout::location`] is relative to `node`.
     pub fn hoisted_children(&self, node: NodeId) -> TakiaResult<&[NodeId]> {
-        Ok(&self.nodes[node.into()].hoisted_children)
+        Ok(&self.node_data(node)?.hoisted_children)
     }
 
     /// Sets the [`Style`] of the provided `node`
     #[inline]
     pub fn set_style(&mut self, node: NodeId, style: Style) -> TakiaResult<()> {
+        if !self.contains(node) {
+            return Err(TakiaError::InvalidInputNode(node));
+        }
         self.nodes[node.into()].style = style;
         self.mark_dirty(node)?;
         Ok(())
@@ -989,16 +1058,17 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Gets the [`Style`] of the provided `node`
     #[inline]
     pub fn style(&self, node: NodeId) -> TakiaResult<&Style> {
-        Ok(&self.nodes[node.into()].style)
+        Ok(&self.node_data(node)?.style)
     }
 
     /// Return this node layout relative to its parent
     #[inline]
     pub fn layout(&self, node: NodeId) -> TakiaResult<&Layout> {
+        let data = self.node_data(node)?;
         if self.config.use_rounding {
-            Ok(&self.nodes[node.into()].final_layout)
+            Ok(&data.final_layout)
         } else {
-            Ok(&self.nodes[node.into()].unrounded_layout)
+            Ok(&data.unrounded_layout)
         }
     }
 
@@ -1019,34 +1089,34 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// Marks the layout of this node and its ancestors as outdated
     pub fn mark_dirty(&mut self, node: NodeId) -> TakiaResult<()> {
-        fn mark_dirty_recursive(
-            nodes: &mut SlotMap<DefaultKey, NodeData>,
-            parents: &SlotMap<DefaultKey, Option<NodeId>>,
-            node_key: DefaultKey,
-        ) {
-            match nodes[node_key].mark_dirty() {
-                ClearState::AlreadyEmpty => {
-                    // Node was already marked as dirty.
-                    // No need to visit ancestors
-                    // as they should be marked as dirty already.
-                }
-                ClearState::Cleared => {
-                    if let Some(Some(node)) = parents.get(node_key) {
-                        mark_dirty_recursive(nodes, parents, (*node).into());
-                    }
-                }
-            }
+        if !self.contains(node) {
+            return Err(TakiaError::InvalidInputNode(node));
         }
-
-        mark_dirty_recursive(&mut self.nodes, &self.parents, node.into());
-
+        Self::invalidate(&mut self.nodes, &self.parents, node);
         Ok(())
+    }
+
+    /// Clear caches up to the first dirty ancestor, including during disjoint context borrows.
+    fn invalidate(
+        nodes: &mut SlotMap<DefaultKey, NodeData>,
+        parents: &Topology<DefaultKey, Option<NodeId>>,
+        mut node: NodeId,
+    ) {
+        loop {
+            if matches!(nodes[node.into()].mark_dirty(), ClearState::AlreadyEmpty) {
+                break;
+            }
+            let Some(parent) = parents[node.into()] else {
+                break;
+            };
+            node = parent;
+        }
     }
 
     /// Indicates whether the layout of this node needs to be recomputed
     #[inline]
     pub fn dirty(&self, node: NodeId) -> TakiaResult<bool> {
-        Ok(self.nodes[node.into()].cache.is_empty())
+        Ok(self.node_data(node)?.cache.is_empty())
     }
 
     /// Updates the stored layout of the provided `node` and its children
@@ -1060,6 +1130,7 @@ impl<NodeContext> TakiaTree<NodeContext> {
         MeasureFunction:
             FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
     {
+        self.node_data(node_id)?;
         let use_rounding = self.config.use_rounding;
         let mut takia_view = TakiaView {
             takia: self,
@@ -1687,6 +1758,197 @@ mod tests {
         takia.set_children(new_parent, &[child]).unwrap();
 
         assert!(takia.children(old_parent).unwrap().is_empty());
+    }
+
+    #[test]
+    fn moving_children_updates_both_sides_and_invalidates_both_parents() {
+        let mut tree = TakiaTree::<()>::new();
+        let child = tree.new_leaf(Style::DEFAULT).unwrap();
+        let old = tree.new_with_children(Style::DEFAULT, &[child]).unwrap();
+        let new = tree.new_leaf(Style::DEFAULT).unwrap();
+        let root = tree.new_with_children(Style::DEFAULT, &[old, new]).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        for node in [old, new, root] {
+            assert!(!tree.dirty(node).unwrap());
+        }
+        tree.add_child(new, child).unwrap();
+        assert!(tree.children(old).unwrap().is_empty());
+        assert_eq!(tree.children(new).unwrap(), [child]);
+        assert_eq!(tree.parent(child), Some(new));
+        for node in [old, new, root] {
+            assert!(tree.dirty(node).unwrap());
+        }
+
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.replace_child_at_index(new, 0, child), Ok(child));
+        assert_eq!(tree.parent(child), Some(new));
+        assert!(!tree.dirty(root).unwrap());
+
+        tree.insert_child_at_index(old, 0, child).unwrap();
+        assert!(tree.children(new).unwrap().is_empty());
+        let other = tree.new_leaf(Style::DEFAULT).unwrap();
+        tree.add_child(new, other).unwrap();
+        assert_eq!(tree.replace_child_at_index(new, 0, child), Ok(other));
+        assert!(tree.children(old).unwrap().is_empty());
+        assert_eq!(tree.parent(other), None);
+        let latest = tree.new_with_children(Style::DEFAULT, &[child]).unwrap();
+        assert!(tree.children(new).unwrap().is_empty());
+        assert_eq!(tree.parent(child), Some(latest));
+    }
+
+    #[test]
+    fn rejected_edits_leave_links_and_caches_unchanged() {
+        let mut tree = TakiaTree::<()>::new();
+        let stale = tree.new_leaf(Style::DEFAULT).unwrap();
+        tree.remove(stale).unwrap();
+        let a = tree.new_leaf(Style::DEFAULT).unwrap();
+        let b = tree.new_leaf(Style::DEFAULT).unwrap();
+        let parent = tree.new_with_children(Style::DEFAULT, &[a, b]).unwrap();
+        let root = tree.new_with_children(Style::DEFAULT, &[parent]).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+
+        assert_eq!(
+            tree.set_children(parent, &[b, stale]),
+            Err(TakiaError::InvalidChildNode(stale))
+        );
+        assert_eq!(
+            tree.set_children(parent, &[b, b]),
+            Err(TakiaError::DuplicateChild(b))
+        );
+        assert_eq!(
+            tree.add_child(parent, a),
+            Err(TakiaError::DuplicateChild(a))
+        );
+        assert_eq!(
+            tree.add_child(stale, b),
+            Err(TakiaError::InvalidParentNode(stale))
+        );
+        assert_eq!(tree.add_child(a, root), Err(TakiaError::Cycle(root)));
+        assert_eq!(tree.add_child(a, a), Err(TakiaError::Cycle(a)));
+        assert_eq!(
+            tree.replace_child_at_index(parent, 0, root),
+            Err(TakiaError::Cycle(root))
+        );
+        assert_eq!(tree.remove_child(root, a), Err(TakiaError::NotAChild(a)));
+        assert_eq!(
+            tree.remove_children_range(parent, 1..=usize::MAX),
+            Err(TakiaError::InvalidChildRange(parent))
+        );
+        assert_eq!(tree.remove(stale), Err(TakiaError::InvalidInputNode(stale)));
+        assert_eq!(
+            tree.new_with_children(Style::DEFAULT, &[a, a]),
+            Err(TakiaError::DuplicateChild(a))
+        );
+        assert_eq!(tree.total_node_count(), 4);
+        assert_eq!(tree.parent(root), None);
+        assert_eq!(tree.parent(parent), Some(root));
+        assert_eq!(tree.children(root).unwrap(), [parent]);
+        assert_eq!(tree.children(parent).unwrap(), [a, b]);
+        for child in [a, b] {
+            assert_eq!(tree.parent(child), Some(parent));
+        }
+        assert!(!tree.dirty(root).unwrap());
+    }
+
+    #[test]
+    fn wide_bulk_moves_and_key_reuse_preserve_topology() {
+        let mut tree = TakiaTree::<()>::new();
+        for _ in 0..32 {
+            let mut children: Vec<_> = (0..64)
+                .map(|_| tree.new_leaf(Style::DEFAULT).unwrap())
+                .collect();
+            let a = tree
+                .new_with_children(Style::DEFAULT, &children[..32])
+                .unwrap();
+            let b = tree
+                .new_with_children(Style::DEFAULT, &children[32..])
+                .unwrap();
+            children.reverse();
+            children.push(children[0]);
+            assert_eq!(
+                tree.set_children(a, &children),
+                Err(TakiaError::DuplicateChild(children[0]))
+            );
+            children.pop();
+            tree.set_children(a, &children).unwrap();
+            assert_eq!(tree.children(a).unwrap(), children);
+            assert!(tree.children(b).unwrap().is_empty());
+            for &child in &children {
+                assert_eq!(tree.parent(child), Some(a));
+            }
+            tree.clear();
+            assert_eq!(tree.children(a), Err(TakiaError::InvalidParentNode(a)));
+        }
+    }
+
+    #[test]
+    fn noncanonical_and_removed_ids_cannot_access_contexts_or_layout() {
+        let mut tree = TakiaTree::new();
+        let leaf = tree.new_leaf_with_context(Style::DEFAULT, 1).unwrap();
+        let other = tree.new_leaf_with_context(Style::DEFAULT, 2).unwrap();
+        let alias = NodeId::new(u64::from(leaf) ^ (1_u64 << 32));
+        assert_ne!(alias, leaf);
+        assert_eq!(DefaultKey::from(alias), DefaultKey::from(leaf));
+        tree.compute_layout(leaf, Size::MAX_CONTENT).unwrap();
+        tree.compute_layout(other, Size::MAX_CONTENT).unwrap();
+        assert!(tree.get_node_context_mut(alias).is_none());
+        assert!(tree.get_disjoint_node_context_mut([other, alias]).is_none());
+        assert!(!tree.dirty(leaf).unwrap());
+        assert!(!tree.dirty(other).unwrap());
+        tree.remove(other).unwrap();
+        for id in [alias, other] {
+            assert!(tree.get_node_context(id).is_none());
+            assert_eq!(
+                tree.style(id).unwrap_err(),
+                TakiaError::InvalidInputNode(id)
+            );
+            assert_eq!(
+                tree.layout(id).unwrap_err(),
+                TakiaError::InvalidInputNode(id)
+            );
+            assert_eq!(tree.dirty(id), Err(TakiaError::InvalidInputNode(id)));
+            assert_eq!(
+                tree.hoisted_children(id),
+                Err(TakiaError::InvalidInputNode(id))
+            );
+            assert_eq!(
+                tree.compute_layout(id, Size::MAX_CONTENT),
+                Err(TakiaError::InvalidInputNode(id))
+            );
+        }
+    }
+
+    #[test]
+    fn mutable_context_borrows_invalidate_measurements_only_on_success() {
+        let mut tree = TakiaTree::<Size<f32>>::new();
+        let size = Size {
+            width: 200.,
+            height: 20.,
+        };
+        let a = tree.new_leaf_with_context(Style::DEFAULT, size).unwrap();
+        let b = tree.new_leaf_with_context(Style::DEFAULT, size).unwrap();
+        let parent = tree.new_with_children(Style::DEFAULT, &[a, b]).unwrap();
+        let layout = |tree: &mut TakiaTree<Size<f32>>| {
+            tree.compute_layout_with_measure(parent, Size::MAX_CONTENT, size_measure_function)
+                .unwrap();
+        };
+        layout(&mut tree);
+        assert_eq!(tree.get_node_context(a), Some(&size));
+        assert!(tree.get_disjoint_node_context_mut([a, a]).is_none());
+        assert!(tree.get_disjoint_node_context_mut([a, parent]).is_none());
+        assert!(!tree.dirty(a).unwrap());
+        assert!(!tree.dirty(parent).unwrap());
+        tree.get_node_context_mut(a).unwrap().width = 100.;
+        assert!(tree.dirty(parent).unwrap());
+        layout(&mut tree);
+        assert_eq!(tree.layout(a).unwrap().size.width, 100.);
+        let [left, right] = tree.get_disjoint_node_context_mut([a, b]).unwrap();
+        left.width = 75.;
+        right.width = 50.;
+        assert!(tree.dirty(parent).unwrap());
+        layout(&mut tree);
+        assert_eq!(tree.layout(a).unwrap().size.width, 75.);
+        assert_eq!(tree.layout(b).unwrap().size.width, 50.);
     }
 
     /// A context that increments a counter when dropped. Each test owns its own static
