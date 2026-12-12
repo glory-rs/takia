@@ -756,6 +756,7 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Gets a reference to the the context data associated with the node
     #[inline]
     pub fn get_node_context(&self, node: NodeId) -> Option<&NodeContext> {
+        self.node_data(node).ok()?;
         self.node_context_data.get(node.into())
     }
 
@@ -772,6 +773,9 @@ impl<NodeContext> TakiaTree<NodeContext> {
         &mut self,
         keys: [NodeId; N],
     ) -> Option<[&mut NodeContext; N]> {
+        if !keys.iter().all(|&node| self.contains(node)) {
+            return None;
+        }
         let contexts = self
             .node_context_data
             .get_disjoint_mut(keys.map(Into::into))?;
@@ -783,9 +787,16 @@ impl<NodeContext> TakiaTree<NodeContext> {
 
     /// KeyData::from_ffi normalizes the generation bits. Reject noncanonical IDs before
     /// comparing them to stored IDs for duplicates, ancestry or parent membership.
-    fn contains(&self, id: NodeId) -> bool {
+    fn node_data(&self, id: NodeId) -> TakiaResult<&NodeData> {
         let key = DefaultKey::from(id);
-        NodeId::from(key) == id && self.nodes.contains_key(key)
+        if NodeId::from(key) != id {
+            return Err(TakiaError::InvalidInputNode(id));
+        }
+        self.nodes.get(key).ok_or(TakiaError::InvalidInputNode(id))
+    }
+
+    fn contains(&self, id: NodeId) -> bool {
+        self.node_data(id).is_ok()
     }
 
     /// Validate the parent before indexing its ordered children.
@@ -1030,7 +1041,7 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// recorded by the last layout. These boxes are laid out by `node` rather than by their
     /// parent, and their [`Layout::location`] is relative to `node`.
     pub fn hoisted_children(&self, node: NodeId) -> TakiaResult<&[NodeId]> {
-        Ok(&self.nodes[node.into()].hoisted_children)
+        Ok(&self.node_data(node)?.hoisted_children)
     }
 
     /// Sets the [`Style`] of the provided `node`
@@ -1047,16 +1058,17 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Gets the [`Style`] of the provided `node`
     #[inline]
     pub fn style(&self, node: NodeId) -> TakiaResult<&Style> {
-        Ok(&self.nodes[node.into()].style)
+        Ok(&self.node_data(node)?.style)
     }
 
     /// Return this node layout relative to its parent
     #[inline]
     pub fn layout(&self, node: NodeId) -> TakiaResult<&Layout> {
+        let data = self.node_data(node)?;
         if self.config.use_rounding {
-            Ok(&self.nodes[node.into()].final_layout)
+            Ok(&data.final_layout)
         } else {
-            Ok(&self.nodes[node.into()].unrounded_layout)
+            Ok(&data.unrounded_layout)
         }
     }
 
@@ -1104,7 +1116,7 @@ impl<NodeContext> TakiaTree<NodeContext> {
     /// Indicates whether the layout of this node needs to be recomputed
     #[inline]
     pub fn dirty(&self, node: NodeId) -> TakiaResult<bool> {
-        Ok(self.nodes[node.into()].cache.is_empty())
+        Ok(self.node_data(node)?.cache.is_empty())
     }
 
     /// Updates the stored layout of the provided `node` and its children
@@ -1118,6 +1130,7 @@ impl<NodeContext> TakiaTree<NodeContext> {
         MeasureFunction:
             FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
     {
+        self.node_data(node_id)?;
         let use_rounding = self.config.use_rounding;
         let mut takia_view = TakiaView {
             takia: self,
@@ -1865,6 +1878,43 @@ mod tests {
             }
             tree.clear();
             assert_eq!(tree.children(a), Err(TakiaError::InvalidParentNode(a)));
+        }
+    }
+
+    #[test]
+    fn noncanonical_and_removed_ids_cannot_access_contexts_or_layout() {
+        let mut tree = TakiaTree::new();
+        let leaf = tree.new_leaf_with_context(Style::DEFAULT, 1).unwrap();
+        let other = tree.new_leaf_with_context(Style::DEFAULT, 2).unwrap();
+        let alias = NodeId::new(u64::from(leaf) ^ (1_u64 << 32));
+        assert_ne!(alias, leaf);
+        assert_eq!(DefaultKey::from(alias), DefaultKey::from(leaf));
+        tree.compute_layout(leaf, Size::MAX_CONTENT).unwrap();
+        tree.compute_layout(other, Size::MAX_CONTENT).unwrap();
+        assert!(tree.get_node_context_mut(alias).is_none());
+        assert!(tree.get_disjoint_node_context_mut([other, alias]).is_none());
+        assert!(!tree.dirty(leaf).unwrap());
+        assert!(!tree.dirty(other).unwrap());
+        tree.remove(other).unwrap();
+        for id in [alias, other] {
+            assert!(tree.get_node_context(id).is_none());
+            assert_eq!(
+                tree.style(id).unwrap_err(),
+                TakiaError::InvalidInputNode(id)
+            );
+            assert_eq!(
+                tree.layout(id).unwrap_err(),
+                TakiaError::InvalidInputNode(id)
+            );
+            assert_eq!(tree.dirty(id), Err(TakiaError::InvalidInputNode(id)));
+            assert_eq!(
+                tree.hoisted_children(id),
+                Err(TakiaError::InvalidInputNode(id))
+            );
+            assert_eq!(
+                tree.compute_layout(id, Size::MAX_CONTENT),
+                Err(TakiaError::InvalidInputNode(id))
+            );
         }
     }
 
