@@ -669,6 +669,17 @@ impl<NodeContext> TakiaTree<NodeContext> {
         Ok(id.into())
     }
 
+    /// Create a fresh child in place. A new ID cannot be an ancestor,
+    /// so constructing a deep tree does not require walking the parent chain.
+    pub fn append_leaf(&mut self, parent: NodeId, style: Style) -> TakiaResult<NodeId> {
+        self.children_of(parent)?;
+        let child = self.new_leaf(style)?;
+        self.parents[child.into()] = Some(parent);
+        self.children[parent.into()].push(child);
+        Self::invalidate(&mut self.nodes, &self.parents, parent);
+        Ok(child)
+    }
+
     /// Creates a new detached leaf with a measurement context.
     pub fn new_leaf_with_context(
         &mut self,
@@ -903,6 +914,31 @@ impl<NodeContext> TakiaTree<NodeContext> {
         Ok(())
     }
 
+    /// Move a sibling range to its final start index, measured after removal.
+    /// Neither node identities nor parent edges change.
+    pub fn move_children(
+        &mut self,
+        parent: NodeId,
+        range: core::ops::Range<usize>,
+        to: usize,
+    ) -> TakiaResult<()> {
+        let len = self.children_of(parent)?.len();
+        if range.start > range.end || range.end > len || to > len - range.len() {
+            return Err(TakiaError::InvalidChildRange(parent));
+        }
+        if range.is_empty() || range.start == to {
+            return Ok(());
+        }
+        let children = &mut self.children[parent.into()];
+        if to < range.start {
+            children[to..range.end].rotate_right(range.len());
+        } else {
+            children[range.start..to + range.len()].rotate_left(range.len());
+        }
+        Self::invalidate(&mut self.nodes, &self.parents, parent);
+        Ok(())
+    }
+
     /// Replace the entire ordered list, moving children from their previous parents.
     pub fn set_children(&mut self, parent: NodeId, children: &[NodeId]) -> TakiaResult<()> {
         if self.children_of(parent)? == children {
@@ -1053,6 +1089,25 @@ impl<NodeContext> TakiaTree<NodeContext> {
         self.nodes[node.into()].style = style;
         self.mark_dirty(node)?;
         Ok(())
+    }
+
+    /// Update styles from a snapshot, skipping unchanged declarations.
+    /// Validates the entire batch before changing any node. Returns the
+    /// number of writes that changed a declaration, in input order.
+    pub fn update_styles(&mut self, updates: Vec<(NodeId, Style)>) -> TakiaResult<usize> {
+        for (id, _) in &updates {
+            self.node_data(*id)?;
+        }
+        let mut changed = 0;
+        for (id, style) in updates {
+            let node = &mut self.nodes[id.into()];
+            if node.style != style {
+                node.style = style;
+                Self::invalidate(&mut self.nodes, &self.parents, id);
+                changed += 1;
+            }
+        }
+        Ok(changed)
     }
 
     /// Gets the [`Style`] of the provided `node`
@@ -1605,6 +1660,70 @@ mod tests {
 
         assert!(takia.children(child0).unwrap().is_empty());
     }
+    #[test]
+    fn fresh_children_and_moves_preserve_topology() {
+        let mut tree = TakiaTree::<()>::new();
+        let root = tree.new_leaf(Style::default()).unwrap();
+        let mut expected: std::vec::Vec<_> = (0..19)
+            .map(|_| tree.append_leaf(root, Style::default()).unwrap())
+            .collect();
+        for start in 0..19 {
+            for end in start..=19 {
+                for to in 0..=19 - (end - start) {
+                    let part = expected.drain(start..end).collect::<std::vec::Vec<_>>();
+                    expected.splice(to..to, part);
+                    tree.move_children(root, start..end, to).unwrap();
+                    assert_eq!(tree.children(root).unwrap(), expected);
+                    assert!(expected.iter().all(|&id| tree.parent(id) == Some(root)));
+                }
+            }
+        }
+        assert!(tree.move_children(root, 2..5, 17).is_err());
+        assert_eq!(tree.children(root).unwrap(), expected);
+        let mut cursor = root;
+        for _ in 0..10000 {
+            cursor = tree.append_leaf(cursor, Style::default()).unwrap();
+        }
+        assert!(tree.add_child(cursor, root).is_err());
+        tree.remove(cursor).unwrap();
+        assert!(tree.append_leaf(cursor, Style::default()).is_err());
+    }
+
+    #[test]
+    fn style_batches_are_atomic_and_skip_equal_values() {
+        let mut tree = TakiaTree::<()>::new();
+        let root = tree.new_leaf(Style::default()).unwrap();
+        let child = tree.append_leaf(root, Style::default()).unwrap();
+        let stale = tree.new_leaf(Style::default()).unwrap();
+        tree.remove(stale).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        let hidden = Style {
+            display: Display::None,
+            ..Default::default()
+        };
+        assert!(
+            tree.update_styles(vec![(child, hidden.clone()), (stale, hidden.clone())])
+                .is_err()
+        );
+        assert_eq!(
+            tree.update_styles(vec![(child, Style::default()), (root, Style::default())])
+                .unwrap(),
+            0
+        );
+        assert!(!tree.dirty(root).unwrap());
+        assert_eq!(
+            tree.update_styles(vec![(child, hidden.clone()), (root, Style::default())])
+                .unwrap(),
+            1
+        );
+        assert!(tree.dirty(root).unwrap());
+        assert_eq!(
+            tree.update_styles(vec![(child, Style::default()), (root, hidden)])
+                .unwrap(),
+            2
+        );
+    }
+
     #[test]
     fn test_set_style() {
         let mut takia: TakiaTree<()> = TakiaTree::new();

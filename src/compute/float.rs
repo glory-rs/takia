@@ -279,6 +279,19 @@ impl Default for FloatContext {
 }
 
 impl FloatContext {
+    /// Segments are non-overlapping and sorted. Keep the common case of
+    /// a matching first segment constant time.
+    fn first_segment(&self, lower: usize, min_y: f32) -> usize {
+        let segments = &self.segments[lower.min(self.segments.len())..];
+        if min_y.is_nan() || segments.is_empty() {
+            return self.segments.len();
+        }
+        if segments[0].y.end > min_y {
+            return lower;
+        }
+        lower + segments.partition_point(|segment| segment.y.end <= min_y)
+    }
+
     /// Create a new empty `FloatContext`
     pub fn new() -> Self {
         Default::default()
@@ -441,14 +454,7 @@ impl FloatContext {
 
         // Ensure that float is placed in a segment at or below "min_y"
         // (ensuring that it is placed at or below min_y within it's segment happens below)
-        let start_idx = self.segments.get(hwm..).and_then(|segments| {
-            segments
-                .iter()
-                .position(|segment| segment.y.end > min_y)
-                .map(|idx| idx + hwm)
-        });
-
-        let mut start_idx = start_idx.unwrap_or(self.segments.len());
+        let mut start_idx = self.first_segment(hwm, min_y);
         let mut start_y = min_y;
         let mut end_idx = start_idx;
         // let mut end_y = min_y;
@@ -720,13 +726,7 @@ impl FloatContext {
         let at_least = after.map(|idx| idx + 1).unwrap_or(0);
         let hwm = at_least.max(self.cleared_segment(clear).map(|idx| idx + 1).unwrap_or(0));
 
-        let start_idx = self.segments.get(hwm..).and_then(|segments| {
-            segments
-                .iter()
-                .position(|segment| segment.y.end > min_y)
-                .map(|idx| idx + hwm)
-        });
-        let start_idx = start_idx.unwrap_or(self.segments.len());
+        let start_idx = self.first_segment(hwm, min_y);
         let segment = self.segments.get(start_idx);
         match segment {
             Some(segment) => {
@@ -920,6 +920,33 @@ impl FloatIntrinsicWidthCalculator {
                 self.contribution.min(available_width).max(self.widest)
             }
             _ => self.contribution,
+        }
+    }
+}
+
+#[test]
+fn segment_lookup_matches_linear_scan() {
+    let mut context = FloatContext::new();
+    for i in 0..130 {
+        context.segments.push(Segment {
+            y: i as f32..(i + 1) as f32,
+            insets: [0.; 2],
+            has_float: [false; 2],
+        });
+    }
+    for lower in [0, 1, 64, 129, 130, 131, usize::MAX] {
+        for threshold in
+            (0..270)
+                .map(|i| i as f32 / 2.)
+                .chain([f32::NAN, f32::INFINITY, f32::NEG_INFINITY])
+        {
+            let expected = context
+                .segments
+                .iter()
+                .enumerate()
+                .find(|(i, s)| *i >= lower && s.y.end > threshold)
+                .map_or(context.segments.len(), |(i, _)| i);
+            assert_eq!(context.first_segment(lower, threshold), expected);
         }
     }
 }
