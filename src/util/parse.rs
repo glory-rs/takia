@@ -1,5 +1,10 @@
 //! Helpers for parsing style types from strings
 
+#[cfg(not(feature = "std"))]
+use alloc::borrow::Cow;
+#[cfg(not(feature = "std"))]
+use alloc::string::{String, ToString};
+#[cfg(feature = "std")]
 use std::borrow::Cow;
 
 use cssparser::BasicParseError;

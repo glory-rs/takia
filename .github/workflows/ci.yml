@@ -61,3 +61,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Validation failed' }
           cargo check --locked --no-default-features --lib
           if ($LASTEXITCODE) { throw 'Validation failed' }
+          foreach ($feature in @('float_layout', 'parse', 'parse_faster')) {
+            cargo check --locked --no-default-features --lib --features $feature
+            if ($LASTEXITCODE) { throw "Standalone feature failed: $feature" }
+          }
