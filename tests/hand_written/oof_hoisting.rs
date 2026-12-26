@@ -887,4 +887,101 @@ mod oof_hoisting {
             }
         }
     }
+
+    #[test]
+    fn removing_the_last_hoisted_child_relayouts_a_leaf() {
+        let mut tree = TakiaTree::<()>::new();
+        let child = tree
+            .new_leaf(Style {
+                position: Position::Absolute,
+                ..leaf_style(10.0, 10.0)
+            })
+            .unwrap();
+        let root = tree
+            .new_with_children(leaf_style(50.0, 50.0), &[child])
+            .unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.hoisted_children(root).unwrap(), [child]);
+
+        tree.remove(child).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert!(tree.hoisted_children(root).unwrap().is_empty());
+    }
+
+    #[test]
+    fn hiding_an_ancestor_clears_nested_hoisted_lists() {
+        let mut tree = TakiaTree::<()>::new();
+        let child = tree
+            .new_leaf(Style {
+                position: Position::Absolute,
+                ..leaf_style(10.0, 10.0)
+            })
+            .unwrap();
+        let container = tree
+            .new_with_children(
+                Style {
+                    position: Position::Relative,
+                    ..leaf_style(50.0, 50.0)
+                },
+                &[child],
+            )
+            .unwrap();
+        let root = tree
+            .new_with_children(Style::default(), &[container])
+            .unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.hoisted_children(container).unwrap(), [child]);
+
+        tree.set_style(
+            root,
+            Style {
+                display: Display::None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert!(tree.hoisted_children(container).unwrap().is_empty());
+        tree.remove(child).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+    }
+
+    #[test]
+    fn switching_from_grid_to_flex_drops_old_absolute_grid_placement() {
+        let mut tree = TakiaTree::<()>::new();
+        let child = tree
+            .new_leaf(Style {
+                position: Position::Absolute,
+                grid_column: Line {
+                    start: GridPlacement::from_line_index(2),
+                    end: GridPlacement::Auto,
+                },
+                inset: Rect {
+                    left: length(0.0),
+                    right: auto(),
+                    top: auto(),
+                    bottom: auto(),
+                },
+                ..leaf_style(10.0, 10.0)
+            })
+            .unwrap();
+        let mut style = Style {
+            display: Display::Grid,
+            position: Position::Relative,
+            grid_template_columns: vec![length(40.0), length(60.0)],
+            ..leaf_style(100.0, 50.0)
+        };
+        let root = tree.new_with_children(style.clone(), &[child]).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(child).unwrap().location.x, 40.0);
+
+        style.display = Display::Flex;
+        tree.set_style(root, style).unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(child).unwrap().location.x, 0.0);
+        assert!(matches!(
+            tree.detailed_layout_info(root),
+            takia::tree::DetailedLayoutInfo::None
+        ));
+    }
 }
