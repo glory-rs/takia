@@ -258,6 +258,7 @@ impl<NodeContext> PrintTree for TakiaTree<NodeContext> {
 
         match (num_children, display) {
             (_, Display::None) => "NONE",
+            #[cfg(any(feature = "flexbox", feature = "grid", feature = "block_layout"))]
             (0, _) => "LEAF",
             #[cfg(feature = "block_layout")]
             (_, Display::Block) => "BLOCK",
@@ -359,6 +360,7 @@ where
                 (Display::Flex, true) => compute_flexbox_layout(tree, node_id, inputs),
                 #[cfg(feature = "grid")]
                 (Display::Grid, true) => compute_grid_layout(tree, node_id, inputs),
+                #[cfg(any(feature = "flexbox", feature = "grid", feature = "block_layout"))]
                 (_, false) => {
                     let node_key = node_id.into();
                     let style = &tree.takia.nodes[node_key].style;
