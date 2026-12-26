@@ -1027,6 +1027,7 @@ impl<S: CheapCloneStr> CoreStyle for Style<S> {
     fn box_generation_mode(&self) -> BoxGenerationMode {
         match self.display {
             Display::None => BoxGenerationMode::None,
+            #[cfg(any(feature = "flexbox", feature = "grid", feature = "block_layout"))]
             _ => BoxGenerationMode::Normal,
         }
     }

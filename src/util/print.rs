@@ -76,7 +76,7 @@ pub fn write_tree(
             width = layout.size.width,
             height = layout.size.height,
             key = node_id,
-        );
+        )?;
         let bar = if has_sibling { "│   " } else { "    " };
         let new_string = lines_string + bar;
 
