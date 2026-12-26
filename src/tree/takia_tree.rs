@@ -320,7 +320,10 @@ where
             // `round_layout` reaches out-of-flow boxes only through their containing block's
             // hoisted child list, and a box inside a hidden subtree is in no such list. Write the
             // final layout here so that it does not keep the layout from an earlier visible pass.
-            self.takia.nodes[node_id.into()].final_layout = Layout::with_order(0);
+            let node = &mut self.takia.nodes[node_id.into()];
+            node.final_layout = Layout::with_order(0);
+            node.hoisted_children.clear();
+            node.detailed_layout_info = DetailedLayoutInfo::None;
             return compute_hidden_layout(self, node_id);
         }
 
@@ -332,7 +335,13 @@ where
         // If there was no cache match and a new result needs to be computed then that result will
         // be added to the cache
         compute_cached_layout(self, node_id, inputs, |tree, node_id, inputs| {
-            let display_mode = tree.takia.nodes[node_id.into()].style.display;
+            let node = &mut tree.takia.nodes[node_id.into()];
+            // A full layout replaces the previous grid tracks before absolute placement.
+            // Measurements and cache hits must preserve the last full layout's metadata.
+            if inputs.run_mode == RunMode::PerformLayout {
+                node.detailed_layout_info = DetailedLayoutInfo::None;
+            }
+            let display_mode = node.style.display;
             let has_children = tree.child_count(node_id) > 0;
 
             debug_log!(display_mode);
@@ -367,7 +376,13 @@ where
             // Only full layout passes run it: measure passes must not write hoisted box layouts
             // (which would not be rewritten if the final layout pass is a cache hit).
             if inputs.run_mode == RunMode::PerformLayout {
-                compute_oof_layout(tree, node_id, &mut output);
+                if output.oof_positioning_area.is_some() {
+                    compute_oof_layout(tree, node_id, &mut output);
+                } else {
+                    // Hidden nodes and leaves no longer claim boxes. Rounding must not
+                    // follow stale IDs when the last child was removed.
+                    tree.clear_hoisted_children(node_id);
+                }
             }
 
             output
