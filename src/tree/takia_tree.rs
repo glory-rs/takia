@@ -1201,6 +1201,15 @@ impl<NodeContext> TakiaTree<NodeContext> {
             FnMut(LayoutInput, NodeId, Option<&mut NodeContext>, &Style) -> LayoutOutput,
     {
         self.node_data(node_id)?;
+        // Laying out an attached subtree as a root overwrites the placement produced by
+        // its ancestors. Even a cache hit writes a root-relative location. Walk past
+        // empty caches here: a hidden subtree can have uncached descendants below a
+        // cached display:none ancestor.
+        let mut ancestor = self.parent(node_id);
+        while let Some(parent) = ancestor {
+            self.nodes[parent.into()].mark_dirty();
+            ancestor = self.parent(parent);
+        }
         let use_rounding = self.config.use_rounding;
         let mut takia_view = TakiaView {
             takia: self,
