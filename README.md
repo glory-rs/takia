@@ -15,7 +15,7 @@ original library are not represented as users of this renamed fork.
 
 ```toml
 [dependencies]
-takia = "=0.15.0"
+takia = "=0.17.0"
 ```
 
 The layout tree type is `TakiaTree`; the built-in tree feature is `takia_tree`. Other algorithm features retain their functionality.
@@ -28,7 +28,7 @@ unconditionally. Remove `alloc` and `strict_provenance` from your Takia feature 
 - `main` contains this project's maintained implementation, namespace and release tooling.
 - `upstream-main` is a historical upstream snapshot. This maintained repository does not automatically write to it.
 - Upstream changes are reviewed before integration into maintained `main`.
-- Release tags use `takia-v0.15.0`, preserving inherited upstream tags.
+- Release tags use `takia-v<version>`, preserving inherited upstream tags.
 
 See [UPSTREAM.md](UPSTREAM.md) for provenance and [RELEASING.md](RELEASING.md) for
 the explicit dependency order, checks and publication procedure. Supported platform
