@@ -773,3 +773,76 @@ fn a_percentage_height_is_not_reused_after_its_containing_block_loses_its_height
     assert_eq!(fresh[1].size.height, 19.0);
     assert_eq!(incremental, fresh);
 }
+
+#[test]
+fn laying_out_an_attached_child_preserves_future_ancestor_layouts() {
+    for rounded in [true, false] {
+        let mut tree = new_test_tree();
+        if !rounded {
+            tree.disable_rounding();
+        }
+        let child = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: length(10.0),
+                    height: length(10.0),
+                },
+                ..Default::default()
+            })
+            .unwrap();
+        let parent = tree
+            .new_with_children(
+                Style {
+                    padding: Rect {
+                        left: length(30.0),
+                        top: length(0.0),
+                        right: length(0.0),
+                        bottom: length(0.0),
+                    },
+                    ..Default::default()
+                },
+                &[child],
+            )
+            .unwrap();
+        let root = tree.new_with_children(Style::default(), &[parent]).unwrap();
+
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(child).unwrap().location.x, 30.0);
+        tree.compute_layout(child, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(child).unwrap().location.x, 0.0);
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(child).unwrap().location.x, 30.0);
+    }
+}
+
+#[test]
+fn laying_out_an_attached_child_under_a_hidden_ancestor() {
+    let mut tree = new_test_tree();
+    let child = tree
+        .new_leaf(Style {
+            size: Size {
+                width: length(10.0),
+                height: length(10.0),
+            },
+            ..Default::default()
+        })
+        .unwrap();
+    let parent = tree.new_with_children(Style::default(), &[child]).unwrap();
+    let root = tree
+        .new_with_children(
+            Style {
+                display: Display::None,
+                ..Default::default()
+            },
+            &[parent],
+        )
+        .unwrap();
+
+    tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+    assert_eq!(tree.layout(child).unwrap().size.width, 0.0);
+    assert!(tree.dirty(parent).unwrap());
+    tree.compute_layout(child, Size::MAX_CONTENT).unwrap();
+    assert_eq!(tree.layout(child).unwrap().size.width, 10.0);
+    tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+    assert_eq!(tree.layout(child).unwrap().size.width, 0.0);
+}
