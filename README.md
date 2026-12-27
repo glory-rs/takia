@@ -15,7 +15,7 @@ original library are not represented as users of this renamed fork.
 
 ```toml
 [dependencies]
-takia = "=0.17.0"
+takia = "=0.17.1"
 ```
 
 The layout tree type is `TakiaTree`; the built-in tree feature is `takia_tree`. Other algorithm features retain their functionality.
