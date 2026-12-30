@@ -61,3 +61,26 @@ fn layout_margin_excludes_collapsed_margins() {
     assert_eq!(sibling_layout.location.y, 53.0);
     assert_eq!(sibling_layout.margin.top, 30.0);
 }
+
+#[test]
+fn max_height_stops_bottom_margin_collapse_only_when_it_clamps() {
+    for (max_height, expected_height) in [(30.0, 40.0), (40.0, 60.0), (50.0, 60.0)] {
+        let mut tree = new_test_tree();
+        let inner = tree.new_leaf(block(10.0, 10.0, length(40.0))).unwrap();
+        let mut style = block(0.0, 0.0, auto());
+        style.max_size.height = length(max_height);
+        let outer = tree.new_with_children(style, &[inner]).unwrap();
+        let root = tree
+            .new_with_children(
+                Style {
+                    display: Display::FlowRoot,
+                    ..block(0.0, 0.0, auto())
+                },
+                &[outer],
+            )
+            .unwrap();
+        tree.compute_layout(root, Size::MAX_CONTENT).unwrap();
+        assert_eq!(tree.layout(outer).unwrap().location.y, 10.0);
+        assert_eq!(tree.layout(root).unwrap().size.height, expected_height);
+    }
+}
