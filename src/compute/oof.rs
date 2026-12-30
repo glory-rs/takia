@@ -547,6 +547,7 @@ fn compute_oof_layout_for_area_with_origin(
         area.offset,
         direction,
         claims,
+        false,
         overflow,
         reversed,
         &mut hoisted,
@@ -983,6 +984,8 @@ pub(crate) fn perform_oof_layout(
     area_offset: Point<f32>,
     direction: Direction,
     claims: ContainingBlockClaims,
+    #[cfg_attr(not(feature = "content_size"), allow(unused_variables))]
+    initial_containing_block: bool,
     container_overflow: Point<Overflow>,
     #[cfg_attr(not(feature = "content_size"), allow(unused_variables))] reversed: Point<bool>,
     hoisted: &mut Vec<NodeId>,
@@ -1071,6 +1074,10 @@ pub(crate) fn perform_oof_layout(
 
         #[cfg(feature = "content_size")]
         {
+            // Viewport-fixed descendants never extend the scrolling area.
+            if initial_containing_block && candidate.position == crate::style::Position::Fixed {
+                continue;
+            }
             let relative_location = Point {
                 x: location.x - area_offset.x,
                 y: location.y - area_offset.y,

@@ -824,3 +824,49 @@ fn reversed_flex_scroll_ranges_include_padding_and_exclude_borders() {
         }
     }
 }
+
+#[test]
+fn initial_containing_block_counts_absolute_but_not_fixed_overflow() {
+    let mut tree = new_test_tree();
+    let mut children = Vec::new();
+    for (position, extent) in [(Position::Absolute, 400.), (Position::Fixed, 600.)] {
+        children.push(
+            tree.new_leaf(Style {
+                position,
+                size: Size {
+                    width: length(extent),
+                    height: length(extent),
+                },
+                ..Default::default()
+            })
+            .unwrap(),
+        );
+    }
+    let root = tree
+        .new_with_children(
+            Style {
+                display: Display::Block,
+                size: Size {
+                    width: length(CONTAINER),
+                    height: length(CONTAINER),
+                },
+                ..Default::default()
+            },
+            &children,
+        )
+        .unwrap();
+    // The second pass reuses the cached in-flow layout.
+    for _ in 0..2 {
+        tree.compute_layout(
+            root,
+            Size {
+                width: AvailableSpace::Definite(CONTAINER),
+                height: AvailableSpace::Definite(CONTAINER),
+            },
+        )
+        .unwrap();
+        let rect = tree.layout(root).unwrap().scrollable_overflow_rect;
+        assert_eq!(rect.right(), 400.);
+        assert_eq!(rect.bottom(), 400.);
+    }
+}

@@ -190,7 +190,7 @@ pub fn compute_root_layout(
 
         let mut hoisted: Vec<NodeId> = Vec::new();
         let mut unclaimed = OofCandidates::new();
-        oof::perform_oof_layout(
+        let _absolute_overflow = oof::perform_oof_layout(
             tree,
             root,
             candidates.as_slice(),
@@ -199,6 +199,7 @@ pub fn compute_root_layout(
             direction,
             // The root is the initial containing block and claims all remaining candidates
             ContainingBlockClaims::ALL,
+            true,
             overflow,
             Point {
                 x: direction.is_rtl(),
@@ -211,6 +212,24 @@ pub fn compute_root_layout(
             unclaimed.is_empty(),
             "the root positioning pass must claim all remaining candidates"
         );
+        // The initial containing block is positioned after the root's in-flow
+        // layout. Include the absolute boxes in the root's scroll range, even
+        // when its in-flow size came from the cache.
+        #[cfg(feature = "content_size")]
+        if _absolute_overflow != crate::geometry::Rect::ZERO {
+            let mut layout = layout;
+            let mut rect = _absolute_overflow;
+            let dx = area_offset.x - layout.border.left;
+            let dy = area_offset.y - layout.border.top;
+            rect.left += dx;
+            rect.right += dx;
+            rect.top += dy;
+            rect.bottom += dy;
+            let old = layout.scrollable_overflow_rect;
+            layout.scrollable_overflow_rect =
+                crate::tree::ScrollableOverflow::new(old.rect().union(rect), old.is_reversed());
+            tree.set_unrounded_layout(root, &layout);
+        }
         if !root_is_cached {
             tree.add_hoisted_children(root, &hoisted);
         }
