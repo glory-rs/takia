@@ -831,6 +831,7 @@ impl Layout {
             - self.padding.right
             - self.border.left
             - self.border.right
+            - self.scrollbar_size.width
     }
 
     /// Get the height of the node's content box
@@ -841,6 +842,7 @@ impl Layout {
             - self.padding.bottom
             - self.border.top
             - self.border.bottom
+            - self.scrollbar_size.height
     }
 
     /// Get the size of the node's content box

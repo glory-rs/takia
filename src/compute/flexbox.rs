@@ -52,8 +52,8 @@ struct FlexItem {
     overflow: Point<Overflow>,
     /// The contain style of the item
     contain: Contain,
-    /// The width of the scrollbars (if it has any)
-    scrollbar_width: f32,
+    /// Total space reserved for scrollbar tracks on each axis
+    scrollbar_size: Size<f32>,
     /// The flex shrink style of the item
     flex_shrink: f32,
     /// The flex grow style of the item
@@ -334,18 +334,9 @@ pub fn compute_flexbox_layout(
     {
         let dir = style.flex_direction();
         let cross_size = styled_based_known_dimensions.cross(dir).map(|size| {
-            let mut inset = padding + border;
-            let mut gutter = 0.0;
-            if style.overflow().main(dir) == Overflow::Scroll {
-                gutter = style.scrollbar_width();
-                if dir.is_row() {
-                    inset.bottom += gutter;
-                } else if style.direction().is_rtl() {
-                    inset.left += gutter;
-                } else {
-                    inset.right += gutter;
-                }
-            }
+            let gutters = style.scrollbar_gutters();
+            let inset = padding + border + gutters;
+            let gutter = gutters.cross_axis_sum(dir);
             // Match full layout's rounding when subtracting the scrollbar gutter.
             let floor = inset.cross_axis_sum(dir) - gutter;
             size.maybe_clamp(min_size.cross(dir), max_size.cross(dir))
@@ -808,60 +799,18 @@ fn compute_constants(
     };
     let layout_direction = style.direction();
 
-    // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
-    // However, the axis are switched (transposed) because a node that scrolls vertically needs
-    // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
+    let gutters = style.scrollbar_gutters();
+    let scrollbar_gutter = Point {
+        x: gutters.horizontal_axis_sum(),
+        y: gutters.vertical_axis_sum(),
+    };
     #[cfg(feature = "content_size")]
     let is_scroll_container = {
         let overflow = style.overflow();
         overflow.x.is_scroll_container() || overflow.y.is_scroll_container()
     };
-    let mut content_box_inset = padding + border;
-    content_box_inset.bottom += scrollbar_gutter.y;
-
-    match layout_direction {
-        Direction::Ltr => content_box_inset.right += scrollbar_gutter.x,
-        Direction::Rtl => content_box_inset.left += scrollbar_gutter.x,
-    };
-
-    let padding_box_inset = border
-        + Rect {
-            left: if layout_direction.is_rtl() {
-                scrollbar_gutter.x
-            } else {
-                0.0
-            },
-            right: if layout_direction.is_rtl() {
-                0.0
-            } else {
-                scrollbar_gutter.x
-            },
-            top: 0.0,
-            bottom: scrollbar_gutter.y,
-        };
-    #[cfg(feature = "content_size")]
-    let padding = Rect {
-        left: content_box_inset.left
-            - border.left
-            - if layout_direction.is_rtl() {
-                scrollbar_gutter.x
-            } else {
-                0.0
-            },
-        right: content_box_inset.right
-            - border.right
-            - if layout_direction.is_rtl() {
-                0.0
-            } else {
-                scrollbar_gutter.x
-            },
-        top: content_box_inset.top - border.top,
-        bottom: content_box_inset.bottom - border.bottom - scrollbar_gutter.y,
-    };
+    let padding_box_inset = border + gutters;
+    let content_box_inset = padding_box_inset + padding;
 
     let node_outer_size = known_dimensions;
     let node_inner_size = node_outer_size.maybe_sub(content_box_inset.sum_axes());
@@ -1056,7 +1005,7 @@ fn generate_anonymous_flex_items(
                 ),
                 overflow: child_style.overflow(),
                 contain: child_style.contain(),
-                scrollbar_width: child_style.scrollbar_width(),
+                scrollbar_size: child_style.scrollbar_gutters().sum_axes(),
                 flex_grow: child_style.flex_grow(),
                 flex_shrink: child_style.flex_shrink(),
                 flex_basis_is_definite: false,
@@ -3234,18 +3183,7 @@ fn calculate_flex_item(
             y: offset_main,
         }
     };
-    let scrollbar_size = Size {
-        width: if item.overflow.y == Overflow::Scroll {
-            item.scrollbar_width
-        } else {
-            0.0
-        },
-        height: if item.overflow.x == Overflow::Scroll {
-            item.scrollbar_width
-        } else {
-            0.0
-        },
-    };
+    let scrollbar_size = item.scrollbar_size;
 
     tree.set_unrounded_layout(
         item.node,
@@ -3437,9 +3375,7 @@ fn final_layout_pass(
         overflow_rect = overflow_rect.union(Rect {
             left: if constants.layout_direction.is_rtl() {
                 (client_width
-                    - (constants.content_box_inset.left
-                        - constants.border.left
-                        - constants.scrollbar_gutter.x))
+                    - (constants.content_box_inset.left - constants.padding_box_inset.left))
                     .min(0.0)
             } else {
                 0.0
@@ -3447,14 +3383,10 @@ fn final_layout_pass(
             right: if constants.layout_direction.is_rtl() {
                 client_width
             } else {
-                constants.content_box_inset.right
-                    - constants.border.right
-                    - constants.scrollbar_gutter.x
+                constants.content_box_inset.right - constants.padding_box_inset.right
             },
             top: 0.0,
-            bottom: constants.content_box_inset.bottom
-                - constants.border.bottom
-                - constants.scrollbar_gutter.y,
+            bottom: constants.content_box_inset.bottom - constants.padding_box_inset.bottom,
         });
     }
     overflow_rect

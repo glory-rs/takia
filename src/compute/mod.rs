@@ -357,18 +357,7 @@ fn compute_in_flow_root_layout(
         .resolve_or_zero(available_space.width.into_option(), |val, basis| {
             tree.calc(val, basis)
         });
-    let scrollbar_size = Size {
-        width: if style.overflow().y == Overflow::Scroll {
-            style.scrollbar_width()
-        } else {
-            0.0
-        },
-        height: if style.overflow().x == Overflow::Scroll {
-            style.scrollbar_width()
-        } else {
-            0.0
-        },
-    };
+    let scrollbar_size = style.scrollbar_gutters().sum_axes();
     let is_rtl = style.direction().is_rtl();
 
     // The root's margin box is placed at the origin of the initial containing block
