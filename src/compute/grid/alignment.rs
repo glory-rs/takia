@@ -12,7 +12,7 @@ use crate::compute::common::sizing_keyword::{SizingKeywordResolution, resolve_si
 use crate::geometry::{InBothAbsAxis, Line, Point, Rect, Size};
 use crate::style::{
     AlignContent, AlignItems, AlignItemsKeyword, AlignSelf, AvailableSpace, CoreStyle,
-    GridItemStyle, Overflow, Position,
+    GridItemStyle, Position,
 };
 use crate::tree::{
     Layout, LayoutInput, LayoutPartialTreeExt, NodeId, OofCandidates, RequestedAxis, RunMode,
@@ -145,7 +145,7 @@ pub(super) fn align_and_position_item(
     let overflow = style.overflow();
     #[cfg(feature = "content_size")]
     let contain = style.contain();
-    let scrollbar_width = style.scrollbar_width();
+    let scrollbar_size = style.scrollbar_gutters().sum_axes();
     let aspect_ratio = style.aspect_ratio();
     let is_replaced = style.is_replaced();
     // Fall back to the container's justify-items/align-items if unset (`None`), and then resolve
@@ -499,19 +499,6 @@ pub(super) fn align_and_position_item(
     // computed from the returned y position, without the offset)
     let x = x + relative_offset(position, inset_horizontal, direction);
     let y = y_without_relative_offset + relative_offset(position, inset_vertical, Direction::Ltr);
-
-    let scrollbar_size = Size {
-        width: if overflow.y == Overflow::Scroll {
-            scrollbar_width
-        } else {
-            0.0
-        },
-        height: if overflow.x == Overflow::Scroll {
-            scrollbar_width
-        } else {
-            0.0
-        },
-    };
 
     let resolved_margin = Rect {
         left: x_margin.start,

@@ -26,9 +26,7 @@ use super::common::scrollable_overflow::{
     ScrollableOverflowContainer, finalize_scrollable_overflow,
 };
 use crate::geometry::{AbsoluteAxis, AbstractAxis, InBothAbsAxis, Line, Point, Rect, Size};
-use crate::style::{
-    AlignContent, AlignItems, AvailableSpace, Contain, ContainingBlockClaims, Overflow,
-};
+use crate::style::{AlignContent, AlignItems, AvailableSpace, Contain, ContainingBlockClaims};
 use crate::style_helpers::*;
 use crate::sys::{DefaultCheapStr, String};
 use crate::tree::{
@@ -73,7 +71,7 @@ struct GridContainerConstants {
     /// The container's border-box preferred size, if definite
     preferred_size: Size<Option<f32>>,
     /// The space reserved for scrollbars in each axis
-    scrollbar_gutter: Point<f32>,
+    scrollbar_gutter: Rect<f32>,
     /// Whether the container's overflow makes it a scroll container
     #[cfg(feature = "content_size")]
     is_scroll_container: bool,
@@ -153,25 +151,13 @@ fn compute_container_constants<Tree: LayoutGridContainer>(
         Size::NONE
     };
 
-    // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
-    // However, the axis are switched (transposed) because a node that scrolls vertically needs
-    // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
+    let scrollbar_gutter = style.scrollbar_gutters();
     #[cfg(feature = "content_size")]
     let is_scroll_container = {
         let overflow = style.overflow();
         overflow.x.is_scroll_container() || overflow.y.is_scroll_container()
     };
-    let mut content_box_inset = padding_border;
-    content_box_inset.bottom += scrollbar_gutter.y;
-
-    match direction {
-        Direction::Ltr => content_box_inset.right += scrollbar_gutter.x,
-        Direction::Rtl => content_box_inset.left += scrollbar_gutter.x,
-    };
+    let content_box_inset = padding_border + scrollbar_gutter;
 
     // `normal` behaves as `stretch` for grid containers
     let align_content = style.grid_align_content(AbstractAxis::Block);
@@ -770,23 +756,11 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
     // Align columns
     let inline_size_without_scrollbar =
         f32_max(container_border_box.width - padding_border_size.width, 0.0);
-    let inline_scrollbar_gutter_for_alignment =
-        f32_min(scrollbar_gutter.x, inline_size_without_scrollbar);
     align_tracks(
         container_content_box.get(AbstractAxis::Inline),
         Line {
-            start: padding.left
-                + if direction.is_rtl() {
-                    inline_scrollbar_gutter_for_alignment
-                } else {
-                    0.0
-                },
-            end: padding.right
-                + if direction.is_rtl() {
-                    0.0
-                } else {
-                    inline_scrollbar_gutter_for_alignment
-                },
+            start: padding.left + f32_min(scrollbar_gutter.left, inline_size_without_scrollbar),
+            end: padding.right + f32_min(scrollbar_gutter.right, inline_size_without_scrollbar),
         },
         Line {
             start: border.left,
@@ -800,8 +774,8 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
     align_tracks(
         container_content_box.get(AbstractAxis::Block),
         Line {
-            start: padding.top,
-            end: padding.bottom,
+            start: padding.top + scrollbar_gutter.top,
+            end: padding.bottom + scrollbar_gutter.bottom,
         },
         Line {
             start: border.top,
@@ -827,21 +801,7 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
         vertical: align_items,
     };
 
-    let padding_box_inset = border
-        + Rect {
-            left: if direction.is_rtl() {
-                scrollbar_gutter.x
-            } else {
-                0.0
-            },
-            right: if direction.is_rtl() {
-                0.0
-            } else {
-                scrollbar_gutter.x
-            },
-            top: 0.0,
-            bottom: scrollbar_gutter.y,
-        };
+    let padding_box_inset = border + scrollbar_gutter;
     #[cfg(feature = "content_size")]
     let overflow_container = ScrollableOverflowContainer {
         parent_is_scroll_container: is_scroll_container,
@@ -970,26 +930,10 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
                 )
             } else {
                 Rect {
-                    left: border.left
-                        + padding.left
-                        + if direction.is_rtl() {
-                            scrollbar_gutter.x
-                        } else {
-                            0.0
-                        },
-                    right: container_border_box.width
-                        - border.right
-                        - padding.right
-                        - if direction.is_rtl() {
-                            0.0
-                        } else {
-                            scrollbar_gutter.x
-                        },
-                    top: border.top + padding.top,
-                    bottom: container_border_box.height
-                        - border.bottom
-                        - padding.bottom
-                        - scrollbar_gutter.y,
+                    left: padding_box_inset.left + padding.left,
+                    right: container_border_box.width - padding_box_inset.right - padding.right,
+                    top: padding_box_inset.top + padding.top,
+                    bottom: container_border_box.height - padding_box_inset.bottom - padding.bottom,
                 }
             };
             drop(child_style);
@@ -1063,9 +1007,10 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
     if items.is_empty() {
         #[cfg(feature = "content_size")]
         let mut output = {
-            let client_width =
-                (container_border_box.width - border.horizontal_axis_sum() - scrollbar_gutter.x)
-                    .max(0.0);
+            let client_width = (container_border_box.width
+                - border.horizontal_axis_sum()
+                - scrollbar_gutter.horizontal_axis_sum())
+            .max(0.0);
             let overflow_rect = if is_scroll_container {
                 item_overflow_rect.union(Rect {
                     left: if direction.is_rtl() {
@@ -1098,8 +1043,8 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
                     container_border_box
                         - border.sum_axes()
                         - Size {
-                            width: scrollbar_gutter.x,
-                            height: scrollbar_gutter.y,
+                            width: scrollbar_gutter.horizontal_axis_sum(),
+                            height: scrollbar_gutter.vertical_axis_sum(),
                         },
                     Point {
                         x: direction.is_rtl(),
@@ -1150,9 +1095,10 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
     // scroll containers do not extend their overflow region by their own padding.
     #[cfg(feature = "content_size")]
     let scrollable_overflow_rect = {
-        let client_width =
-            (container_border_box.width - border.horizontal_axis_sum() - scrollbar_gutter.x)
-                .max(0.0);
+        let client_width = (container_border_box.width
+            - border.horizontal_axis_sum()
+            - scrollbar_gutter.horizontal_axis_sum())
+        .max(0.0);
         let overflow_rect = if is_scroll_container {
             item_overflow_rect.union(Rect {
                 left: if direction.is_rtl() {
@@ -1183,8 +1129,8 @@ pub fn compute_grid_layout<Tree: LayoutGridContainer>(
             container_border_box
                 - border.sum_axes()
                 - Size {
-                    width: scrollbar_gutter.x,
-                    height: scrollbar_gutter.y,
+                    width: scrollbar_gutter.horizontal_axis_sum(),
+                    height: scrollbar_gutter.vertical_axis_sum(),
                 },
             Point {
                 x: direction.is_rtl(),
@@ -1224,7 +1170,7 @@ fn resolve_static_position_grid_area<S: CheapCloneStr>(
     columns: &[GridTrack],
     direction: Direction,
     border: Rect<f32>,
-    scrollbar_gutter: Point<f32>,
+    scrollbar_gutter: Rect<f32>,
     container_border_box: Size<f32>,
 ) -> Rect<f32> {
     // Convert grid-col-{start/end} into Option's of indexes into the columns vector
@@ -1295,22 +1241,22 @@ fn resolve_static_position_grid_area<S: CheapCloneStr>(
             maybe_col_indexes
                 .end
                 .map(|index| rtl_line_as_end_edge(columns, index))
-                .unwrap_or(border.left + scrollbar_gutter.x),
+                .unwrap_or(border.left + scrollbar_gutter.left),
             maybe_col_indexes
                 .start
                 .map(|index| rtl_line_as_start_edge(columns, index))
-                .unwrap_or(container_border_box.width - border.right),
+                .unwrap_or(container_border_box.width - border.right - scrollbar_gutter.right),
         )
     } else {
         (
             maybe_col_indexes
                 .start
                 .map(|index| line_as_start_edge(columns, index))
-                .unwrap_or(border.left),
+                .unwrap_or(border.left + scrollbar_gutter.left),
             maybe_col_indexes
                 .end
                 .map(|index| line_as_end_edge(columns, index))
-                .unwrap_or(container_border_box.width - border.right - scrollbar_gutter.x),
+                .unwrap_or(container_border_box.width - border.right - scrollbar_gutter.right),
         )
     };
 
@@ -1318,11 +1264,11 @@ fn resolve_static_position_grid_area<S: CheapCloneStr>(
         top: maybe_row_indexes
             .start
             .map(|index| line_as_start_edge(rows, index))
-            .unwrap_or(border.top),
+            .unwrap_or(border.top + scrollbar_gutter.top),
         bottom: maybe_row_indexes
             .end
             .map(|index| line_as_end_edge(rows, index))
-            .unwrap_or(container_border_box.height - border.bottom - scrollbar_gutter.y),
+            .unwrap_or(container_border_box.height - border.bottom - scrollbar_gutter.bottom),
         left: grid_area_left,
         right: grid_area_right,
     }

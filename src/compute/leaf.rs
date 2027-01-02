@@ -5,7 +5,7 @@ use core::unreachable;
 use crate::geometry::Size;
 #[cfg(feature = "content_size")]
 use crate::geometry::{Point, Rect};
-use crate::style::{AvailableSpace, Overflow};
+use crate::style::AvailableSpace;
 use crate::tree::{
     Baselines, CollapsibleMarginSet, LayoutInput, LayoutOutput, RunMode, SizingMode,
 };
@@ -86,17 +86,10 @@ where
     };
     let node_size = sizing.preferred_size(known_dimensions, style_size);
 
-    // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
-    // However, the axis are switched (transposed) because a node that scrolls vertically needs
-    // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
-    // TODO: make side configurable based on the `direction` property
-    let mut content_box_inset = padding_border;
-    content_box_inset.right += scrollbar_gutter.x;
-    content_box_inset.bottom += scrollbar_gutter.y;
+    let gutters = style.scrollbar_gutters();
+    let content_box_inset = padding_border + gutters;
+    #[cfg(feature = "content_size")]
+    let scrollbar_gutter = gutters.sum_axes();
 
     let has_styles_preventing_being_collapsed_through = !style.is_block()
         || style.overflow().x.is_scroll_container()
@@ -173,7 +166,7 @@ where
         let start_padding = if is_rtl { padding.right } else { padding.left };
         let end_padding = if is_rtl { padding.left } else { padding.right };
         let client_width =
-            (size.width - border.horizontal_axis_sum() - scrollbar_gutter.x).max(0.0);
+            (size.width - border.horizontal_axis_sum() - scrollbar_gutter.width).max(0.0);
         let content_end = start_padding
             + measured_size.width
             + if is_scroll_container {
@@ -199,11 +192,7 @@ where
         };
         super::common::scrollable_overflow::finalize_scrollable_overflow(
             rect,
-            size - border.sum_axes()
-                - Size {
-                    width: scrollbar_gutter.x,
-                    height: scrollbar_gutter.y,
-                },
+            size - border.sum_axes() - scrollbar_gutter,
             Point {
                 x: is_rtl,
                 y: false,
@@ -313,6 +302,43 @@ mod tests {
     use super::*;
     use crate::style_helpers::{FromLength, TakiaAuto};
     use crate::{Dimension, LengthPercentage, LengthPercentageAuto, Style};
+
+    #[test]
+    fn mirrored_scrollbar_tracks_contribute_to_intrinsic_size() {
+        struct Mirrored;
+        impl CoreStyle for Mirrored {
+            type CustomIdent = <Style as CoreStyle>::CustomIdent;
+            fn scrollbar_gutters(&self) -> crate::geometry::Rect<f32> {
+                crate::geometry::Rect {
+                    left: 7.,
+                    right: 7.,
+                    top: 0.,
+                    bottom: 0.,
+                }
+            }
+        }
+        for run_mode in [RunMode::ComputeSize, RunMode::PerformLayout] {
+            let layout = compute_leaf_layout(
+                LayoutInput {
+                    run_mode,
+                    ..LayoutInput::HIDDEN
+                },
+                &Mirrored,
+                |_, _| 0.,
+                |_, _| Size {
+                    width: 80.,
+                    height: 25.,
+                },
+            );
+            assert_eq!(
+                layout.size,
+                Size {
+                    width: 94.,
+                    height: 25.
+                }
+            );
+        }
+    }
 
     fn assert_leaf_size(
         style: Style,

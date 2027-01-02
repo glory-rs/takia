@@ -148,6 +148,30 @@ pub trait CoreStyle {
         0.0
     }
 
+    /// Space reserved on each edge between border and padding.
+    /// Backends can override this for stable or mirrored inline gutters.
+    #[inline]
+    fn scrollbar_gutters(&self) -> Rect<f32> {
+        let overflow = self.overflow();
+        let width = self.scrollbar_width();
+        let vertical = if overflow.y == Overflow::Scroll {
+            width
+        } else {
+            0.
+        };
+        let rtl = self.direction().is_rtl();
+        Rect {
+            left: if rtl { vertical } else { 0. },
+            right: if rtl { 0. } else { vertical },
+            top: 0.,
+            bottom: if overflow.x == Overflow::Scroll {
+                width
+            } else {
+                0.
+            },
+        }
+    }
+
     // Position properties
     /// What should the `position` value of this struct use as a base offset?
     #[inline(always)]
@@ -1163,6 +1187,10 @@ impl<T: CoreStyle> CoreStyle for &'_ T {
     #[inline(always)]
     fn scrollbar_width(&self) -> f32 {
         (*self).scrollbar_width()
+    }
+    #[inline]
+    fn scrollbar_gutters(&self) -> Rect<f32> {
+        (*self).scrollbar_gutters()
     }
     #[inline(always)]
     fn position(&self) -> Position {

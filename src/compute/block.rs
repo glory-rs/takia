@@ -406,7 +406,7 @@ struct BlockItem {
     /// The contain style of the item
     contain: Contain,
     /// The width of the item's scrollbars (if it has scrollbars)
-    scrollbar_width: f32,
+    scrollbar_size: Size<f32>,
 
     /// The position style of the item
     position: Position,
@@ -601,29 +601,7 @@ fn compute_inner(
     let border = raw_border.resolve_or_zero(parent_size.width, |val, basis| tree.calc(val, basis));
     let direction = style.direction();
 
-    // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
-    // However, the axis are switched (transposed) because a node that scrolls vertically needs
-    // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = {
-        let offsets = style.overflow().transpose().map(|overflow| match overflow {
-            Overflow::Scroll => style.scrollbar_width(),
-            _ => 0.0,
-        });
-        match direction {
-            Direction::Ltr => Rect {
-                top: 0.0,
-                left: 0.0,
-                right: offsets.x,
-                bottom: offsets.y,
-            },
-            Direction::Rtl => Rect {
-                top: 0.0,
-                left: offsets.x,
-                right: 0.0,
-                bottom: offsets.y,
-            },
-        }
-    };
+    let scrollbar_gutter = style.scrollbar_gutters();
     let padding_border = padding + border;
     let padding_border_size = padding_border.sum_axes();
     let content_box_inset = padding_border + scrollbar_gutter;
@@ -1181,7 +1159,7 @@ fn generate_item_list(
                     .maybe_add(box_sizing_adjustment),
                 overflow,
                 contain,
-                scrollbar_width: child_style.scrollbar_width(),
+                scrollbar_size: child_style.scrollbar_gutters().sum_axes(),
                 position,
                 direction: child_style.direction(),
                 align_self: child_style.align_self(),
@@ -1537,18 +1515,7 @@ fn perform_final_layout_on_in_flow_children(
             let item_non_auto_margin = item_margin.map(|m| m.unwrap_or(0.0));
             let item_non_auto_x_margin_sum = item_non_auto_margin.horizontal_axis_sum();
 
-            let scrollbar_size = Size {
-                width: if item.overflow.y == Overflow::Scroll {
-                    item.scrollbar_width
-                } else {
-                    0.0
-                },
-                height: if item.overflow.x == Overflow::Scroll {
-                    item.scrollbar_width
-                } else {
-                    0.0
-                },
-            };
+            let scrollbar_size = item.scrollbar_size;
 
             // Handle floated boxes
             #[cfg(feature = "float_layout")]
